@@ -1,0 +1,79 @@
+#!/bin/bash
+# The atlas rebuild, docs/REBUILD.md steps 1-7, as one sequence. Run on beast:
+#   scripts/rebuild_atlas.sh BUILD_DIR [LAST_STEP]
+# Each step writes into BUILD_DIR and is skipped when its output exists, so a rerun resumes. LAST_STEP stops after
+# that step (export_contrasts, carry, corpus, constructs, modality, normalize, pool, authors, corrections, fits, maps, release).
+# Inputs are the variables below; override them in the environment for a new export (records-v4c).
+set -euo pipefail
+B=$(realpath -m "$1"); LAST=${2:-release}
+REPO=$(cd "$(dirname "$0")/.." && pwd)
+A=${ATLAS_INPUTS:-/data2/james/atlas-catalog-20261128}
+PR=${PILOT:-/data2/james/construct-claims/work/pilot-results}   # the release's legacy working directory (read only)
+CATALOG=${CATALOG:-/data/alejandro/projects/ns-pond/catalog/catalog.sqlite}
+RECORDS=${RECORDS:-$A/records-v4b}
+PEAKS=${PEAKS:-$A/peaks_any.tsv}        # sql/peaks.sql on production, read-only
+KEYS=${KEYS:-$A/b_keys.tsv}             # sql/analysis_keys.sql for the release corpus's analyses
+INVENTORY=${INVENTORY:-$A/claims-bench/inventory.json}
+CLAIMS=${CLAIMS:-$A/claims-bench/claims/items_lit.jsonl:$A/claims-bench/stance_out/lit_pred.json}
+RELEASE=${RELEASE_CORPUS:-$PR/atm/corpus_w_B.json}
+NSPY=${NSPY:-$A/venv-ns-1978/bin/python}                       # Neurostore's backend with the record features
+TNPY=${TNPY:-/data/james/vbm-meta-20261108/cbmr-gpu/bin/python} # NiMARE, torch: task-networks, fits, maps
+CCPY=${CCPY:-/data2/james/construct-claims/venv-cc/bin/python}  # the claims vocabulary code
+TN=${TASK_NETWORKS:-/data/james/agents/dev/task-networks-repro/repo/src}
+export PYTHONHASHSEED=0 NLTK_DATA=${NLTK_DATA:-/data2/james/construct-claims/nltk_data}
+LEG=$REPO/legacy; CH=$LEG/contrast_hub
+cca() { PYTHONPATH=$REPO/src "$NSPY" -P -m construct_atlas.cli "$@"; }
+mkdir -p "$B/logs"; cd "$B"
+step() {   # step NAME OUTPUT: run the function NAME unless OUTPUT exists; stop after LAST
+  if [ -e "$2" ]; then echo "$(date -Is) $1: $2 exists, skipped"
+  else echo "$(date -Is) $1"; "$1" > "logs/$1.log" 2>&1 || { echo "$1 failed: logs/$1.log"; exit 1; }; tail -3 "logs/$1.log"; fi
+  [ "$1" != "$LAST" ] || exit 0
+}
+
+# 1. the contrast export (identities with modality)
+export_contrasts() { mkdir -p export; cca export-contrasts --peaks "$PEAKS" --catalog "$CATALOG" --records "$RECORDS" \
+  --inventory "$INVENTORY" --rule unstated-is-healthy --out export/export.tsv; }
+# 4.2 the release's analyses traced to the current ones, with their constructs
+carry() { cca carry-over --corpus-dir "$(dirname "$RELEASE")" --corpus "$(basename "$RELEASE")" --peaks "$PEAKS" \
+  --keys "$KEYS" --catalog "$CATALOG" --out carry; }
+# 2. base corpus: documents are contrasts, authors their task labels and the shared pattern
+corpus() { PYTHONPATH=$TN "$TNPY" -m task_networks build export/export.tsv corpus.json; }
+# 3. task constructs and the hierarchy, with this repo's category and claims mapping (inputs/category_constructs.json)
+constructs() {
+  rm -rf root; mkdir -p root/vocab; ln -s "$PR/code" root/code
+  for f in "$PR"/vocab/*; do [ "$(basename "$f")" = category_constructs.json ] || ln -s "$f" root/vocab/; done
+  cp "$REPO/inputs/category_constructs.json" root/vocab/
+  (cd root && "$CCPY" code/build_construct_corpus.py "$B/corpus.json" "$B/corpus_constructs.json" both 1)
+}
+# modality and material authors, from the export's record tasks
+modality() { cca contrast-modality --identities export/export.tsv.identities.jsonl --out contrast_modality.json
+  MATERIAL=1 "$TNPY" "$LEG/add_modality.py" corpus_constructs.json corpus_constructs_mat.json; }
+# 5.2 the hierarchy normalized onto the Cognitive Atlas, before constructs are pooled against the tasks'
+normalize() { "$TNPY" "$CH/cogat_apply.py" corpus_constructs_mat.json "$PR/atm/cogat_normalize.json" \
+  "$PR/atm/cogat_overrides.json" corpus_hierarchy.json; }
+# 4.3 constructs per analysis: own, identity pool, coarse, literature claims, task
+pool() { cca pool-constructs --corpus-dir . --corpus corpus_hierarchy.json --identities export/export.tsv.identities.jsonl \
+  --carried carry/carried.json --claims "$CLAIMS" --out constructs; }
+# 4.3 (cont.) the constructs as authors; the analyses the author rule leaves out leave the corpus
+authors() { cca apply-constructs --corpus-dir . --corpus-in corpus_hierarchy.json --corpus-out corpus_authors.json \
+  --constructs constructs/analysis_constructs.json; }
+# 5.3-5.6 attachment and connection judgements, the audits' task moves and edge removals, the folded copy
+corrections() {
+  "$TNPY" "$CH/cogat_attach.py" apply corpus_authors.json "$PR/atm/cogat_attach.json" "$PR/atm/cogat_attach_overrides.json" corpus_attached.json
+  "$TNPY" "$CH/cogat_connect.py" apply corpus_attached.json "$PR/atm/cogat_connect.json" corpus_connected.json
+  cca apply-audit --corpus-dir . --corpus-in corpus_connected.json --corpus-out corpus_audit1.json \
+    --proposals "$PR/atm/audit/proposals.json" --moves "$PR/atm/audit/task_moves.json" --edges
+  cca apply-audit --corpus-dir . --corpus-in corpus_audit1.json --corpus-out corpus_w_B.json \
+    --proposals "$PR/atm/audit/proposals2.json" --moves "$PR/atm/audit/task_moves2.json" --edges
+  "$TNPY" "$PR/code/contrast_hub/fold_duplicates.py" corpus_w_B.json corpus_w_B_release.json
+}
+
+step export_contrasts export/export.tsv.summary.json
+step carry carry/carry_over.summary.json
+step corpus corpus.json
+step constructs corpus_constructs.json
+step modality corpus_constructs_mat.json
+step normalize corpus_hierarchy.json
+step pool constructs/pool_constructs.summary.json
+step authors corpus_authors.json
+step corrections corpus_w_B_release.json

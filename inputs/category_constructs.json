@@ -1,0 +1,286 @@
+{
+ "_note": "James 2026-11-10: hand mapping of the category tasks (not searched by name) to constructs in the vocabulary; keys are vocab_v0 entry keys. James 2026-11-29: tasks the claims catalog gives no passing construct take the constructs claimed for them, each mapped onto an existing construct node (_claims: claim, node, evidence). Catalog claims: vocab/task_constructs.tsv, 2+ papers, z >= 2; where there are none, literature claims the stance model credits to the task (p >= 0.5, 3+ articles). Names that restate the task (food choice, portion selection) are not constructs.",
+ "tct_motor_execution": [
+  "motor control",
+  "motor function"
+ ],
+ "tct_sensory_stimulation": [
+  "somatosensation",
+  "olfaction"
+ ],
+ "tct_pain_stimulation": [
+  "pain",
+  "nociception"
+ ],
+ "tct_reading": [
+  "reading",
+  "word recognition"
+ ],
+ "tct_auditory_stimulation": [
+  "auditory perception",
+  "auditory processing"
+ ],
+ "tct_working_memory_generic": [
+  "working memory"
+ ],
+ "tct_perceptual_decision": [
+  "perceptual decision making",
+  "perceptual discrimination",
+  "visual perception"
+ ],
+ "tct_bm_passive_viewing": [
+  "visual perception",
+  "visual processing"
+ ],
+ "tct_visual_localizer": [
+  "object recognition",
+  "face perception"
+ ],
+ "tct_categorization": [
+  "categorization",
+  "semantic memory"
+ ],
+ "tct_stimulus_rating": [
+  "emotion",
+  "valence",
+  "arousal"
+ ],
+ "tct_neurofeedback": [
+  "self regulation",
+  "interoception"
+ ],
+ "tct_reward_feedback": [
+  "reward processing"
+ ],
+ "tct_interference_generic": [
+  "interference",
+  "conflict monitoring",
+  "interference control"
+ ],
+ "tct_bm_music_production": [
+  "music perception",
+  "motor control"
+ ],
+ "tct_simple_choice_rt": [
+  "processing speed",
+  "response selection"
+ ],
+ "tct_face_social_judgment": [
+  "self referential",
+  "reward processing",
+  "trustworthiness"
+ ],
+ "hedtsk_affective_picture_viewing": [
+  "emotional response",
+  "emotion",
+  "emotional processing"
+ ],
+ "tct_story_listening": [
+  "language comprehension",
+  "attention",
+  "theory of mind",
+  "mental imagery"
+ ],
+ "tct_olfactory_stimulation": [
+  "stress",
+  "olfaction"
+ ],
+ "tct_aesthetic_judgment": [
+  "semantic processing"
+ ],
+ "tct_food_choice": [
+  "appetite",
+  "subjective food value",
+  "reward processing",
+  "subjective value judgment"
+ ],
+ "tct_self_referential": [
+  "valence"
+ ],
+ "tct_gustatory_stimulation": [
+  "gustatory perception"
+ ],
+ "tct_sound_categorization": [
+  "auditory perception"
+ ],
+ "tct_bm_orthographic_judgment": [
+  "reading"
+ ],
+ "tct_visceral_stimulation": [
+  "pain"
+ ],
+ "_claims": {
+  "tct_face_social_judgment": [
+   {
+    "claim": "self reflection",
+    "node": "self referential",
+    "evidence": "catalog 2 papers, z 4.88"
+   },
+   {
+    "claim": "social reward",
+    "node": "reward processing",
+    "evidence": "catalog 2 papers, z 4.52"
+   },
+   {
+    "claim": "trustworthiness",
+    "node": "trustworthiness",
+    "evidence": "catalog 3 papers, z 4.07"
+   }
+  ],
+  "hedtsk_affective_picture_viewing": [
+   {
+    "claim": "emotional responding",
+    "node": "emotional response",
+    "evidence": "catalog 2 papers, z 5.46"
+   },
+   {
+    "claim": "emotion",
+    "node": "emotion",
+    "evidence": "catalog 3 papers, z 3.92"
+   },
+   {
+    "claim": "emotional processing",
+    "node": "emotional processing",
+    "evidence": "catalog 4 papers, z 3.72"
+   },
+   {
+    "claim": "emotional response",
+    "node": "emotional response",
+    "evidence": "catalog 2 papers, z 2.47"
+   }
+  ],
+  "tct_story_listening": [
+   {
+    "claim": "speech comprehension",
+    "node": "language comprehension",
+    "evidence": "catalog 3 papers, z 5.89"
+   },
+   {
+    "claim": "semantic comprehension",
+    "node": "language comprehension",
+    "evidence": "catalog 2 papers, z 5.41"
+   },
+   {
+    "claim": "comprehension",
+    "node": "language comprehension",
+    "evidence": "catalog 4 papers, z 4.69"
+   },
+   {
+    "claim": "receptive language",
+    "node": "language comprehension",
+    "evidence": "catalog 2 papers, z 3.73"
+   },
+   {
+    "claim": "language comprehension",
+    "node": "language comprehension",
+    "evidence": "catalog 2 papers, z 3.13"
+   },
+   {
+    "claim": "attentional ability",
+    "node": "attention",
+    "evidence": "catalog 2 papers, z 2.62"
+   },
+   {
+    "claim": "perspective taking",
+    "node": "theory of mind",
+    "evidence": "catalog 2 papers, z 2.52"
+   },
+   {
+    "claim": "mental imagery",
+    "node": "mental imagery",
+    "evidence": "catalog 2 papers, z 2.43"
+   },
+   {
+    "claim": "theory of mind",
+    "node": "theory of mind",
+    "evidence": "catalog 4 papers, z 2.09"
+   }
+  ],
+  "tct_olfactory_stimulation": [
+   {
+    "claim": "emotional stress",
+    "node": "stress",
+    "evidence": "catalog 2 papers, z 5.36"
+   },
+   {
+    "claim": "olfactory function",
+    "node": "olfaction",
+    "evidence": "catalog 3 papers, z 2.34"
+   }
+  ],
+  "tct_aesthetic_judgment": [
+   {
+    "claim": "semantic information",
+    "node": "semantic processing",
+    "evidence": "catalog 2 papers, z 3.41"
+   }
+  ],
+  "tct_food_choice": [
+   {
+    "claim": "appetite",
+    "node": "appetite",
+    "evidence": "catalog 3 papers, z 7.36"
+   },
+   {
+    "claim": "food valuation",
+    "node": "subjective food value",
+    "evidence": "catalog 2 papers, z 6.00"
+   },
+   {
+    "claim": "food reward",
+    "node": "reward processing",
+    "evidence": "catalog 2 papers, z 5.63"
+   },
+   {
+    "claim": "subjective value",
+    "node": "subjective value judgment",
+    "evidence": "catalog 3 papers, z 5.30"
+   }
+  ],
+  "tct_self_referential": [
+   {
+    "claim": "valence",
+    "node": "valence",
+    "evidence": "literature 3 articles"
+   }
+  ],
+  "tct_gustatory_stimulation": [
+   {
+    "claim": "perception",
+    "node": "gustatory perception",
+    "evidence": "literature 11 articles"
+   }
+  ],
+  "tct_sound_categorization": [
+   {
+    "claim": "perception",
+    "node": "auditory perception",
+    "evidence": "literature 3 articles"
+   }
+  ],
+  "tct_bm_orthographic_judgment": [
+   {
+    "claim": "reading",
+    "node": "reading",
+    "evidence": "literature 4 articles"
+   }
+  ],
+  "tct_visceral_stimulation": [
+   {
+    "claim": "pain",
+    "node": "pain",
+    "evidence": "literature 4 articles"
+   }
+  ]
+ },
+ "_no_claims": [
+  "tct_acupuncture_stimulation",
+  "tct_threat_social_evaluation",
+  "tct_dyadic_interaction",
+  "tct_motor_skill_acquisition",
+  "tct_affective_anticipation",
+  "tct_bm_video_game",
+  "tct_bm_chewing",
+  "tct_bm_bladder_control"
+ ]
+}
