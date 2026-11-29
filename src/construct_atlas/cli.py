@@ -79,6 +79,54 @@ def _pool_constructs(a: argparse.Namespace) -> None:
     print(json.dumps(summary, indent=1))
 
 
+def _bench_constructs(a: argparse.Namespace) -> None:
+    from .adapters.legacy_hub import LegacyHubCatalog
+    from .application.bench_constructs import BenchConstructs
+    with open(a.identities) as f:
+        identities = [json.loads(line) for line in f if line.strip()]
+    hub_dir = Path(a.hub_dir)
+    summary = BenchConstructs(JsonCorpusRepository(a.corpus_dir), LegacyHubCatalog(hub_dir / "hub.json", a.legacy_root),
+                              JsonTaskInventory(a.inventory), DirectoryTableSink(a.out)).run(
+        a.corpus, identities, read_json(a.carried), read_json(a.tiers), read_json(hub_dir / "corpus_assign.json"), a.reps)
+    print(json.dumps({h: {k: v for k, v in summary[h].items() if not k.startswith("by ")} for h in ("tune", "held-out")},
+                     indent=1))
+
+
+def _terms(a: argparse.Namespace) -> dict:
+    from .adapters.claims import construct_terms
+    nodes = set(JsonCorpusRepository(a.corpus_dir).load(a.corpus).parents)
+    return construct_terms(read_json(a.strings), read_json(a.taxonomy), read_json(a.normalize),
+                           read_json(a.overrides)["overrides"], nodes)
+
+
+def _claim_targets(a: argparse.Namespace) -> None:
+    from .adapters.claims import PaperDirectories, RecordDirectoryConditions
+    from .application.claim_search import IMAGING, ClaimTargets
+    imaging = {p.stem[len(IMAGING):] for p in PaperDirectories([a.imaging]).refs()}
+    terms = _terms(a)
+    targets, dic, counts = ClaimTargets(RecordDirectoryConditions(a.records, a.catalog), JsonTaskInventory(a.inventory).stem,
+                                        terms).run(imaging, a.workers)
+    out = Path(a.out)
+    out.mkdir(parents=True, exist_ok=True)
+    for name, obj in (("targets", targets), ("dictionary", dic), ("terms", {k: sorted(v) for k, v in terms.items()}),
+                      ("claim_targets.summary", counts)):
+        (out / f"{name}.json").write_text(json.dumps(obj))
+    print(json.dumps(counts, indent=1))
+
+
+def _claim_search(a: argparse.Namespace) -> None:
+    from .adapters.claims import PaperDirectories
+    from .adapters.neurostore import JsonLines
+    from .application.claim_search import ClaimSearch
+    d = Path(a.targets)
+    inventory = JsonTaskInventory(a.inventory)
+    with JsonLines(a.out) as sink:
+        summary = ClaimSearch(PaperDirectories(a.papers), inventory, inventory.tasks(), sink).run(
+            read_json(d / "targets.json"), read_json(d / "dictionary.json"), read_json(d / "terms.json"), a.workers)
+    Path(a.out + ".summary.json").write_text(json.dumps(summary, indent=1))
+    print(json.dumps(summary, indent=1))
+
+
 def _check_features(a: argparse.Namespace) -> None:
     from .adapters.neurostore import record_features_for
     from .application.feature_parity import check_features
@@ -129,6 +177,33 @@ def main(argv: list[str] | None = None) -> None:
     q.add_argument("--identities", required=True, help="export-contrasts' OUT.identities.jsonl")
     q.add_argument("--carried", required=True, help="carry-over's carried.json"); q.add_argument("--out", required=True)
     q.set_defaults(func=_pool_constructs)
+    b = sub.add_parser("bench-constructs", help="score the construct sources on the carried analyses, leaving each paper out")
+    b.add_argument("--corpus-dir", default="."); b.add_argument("--corpus", required=True, help="the release corpus (corpus_w_B.json)")
+    b.add_argument("--identities", required=True, help="export-contrasts' OUT.identities.jsonl")
+    b.add_argument("--carried", required=True, help="carry-over's carried.json")
+    b.add_argument("--tiers", required=True, help="the release's constructs per analysis with their tier (contrast_constructs_phase.json)")
+    b.add_argument("--hub-dir", required=True, help="the release's hub (hub.json, corpus_assign.json)")
+    b.add_argument("--legacy-root", required=True, help="the repository's legacy/ directory")
+    b.add_argument("--inventory", required=True, help="task inventory JSON (task families)")
+    b.add_argument("--reps", type=int, default=1000, help="bootstrap resamples of papers")
+    b.add_argument("--out", required=True); b.set_defaults(func=_bench_constructs)
+    t = sub.add_parser("claim-targets", help="the claims search's targets and per-stem dictionary, from the records")
+    t.add_argument("--records", required=True, help="the migration's records directory (index.jsonl, blobs/)")
+    t.add_argument("--catalog", required=True, help="the ns-pond catalog.sqlite (read-only): articles to papers")
+    t.add_argument("--imaging", required=True, help="the imaging papers' text directory (ns_<article>.json)")
+    t.add_argument("--inventory", required=True, help="task inventory JSON (task stems)")
+    t.add_argument("--corpus-dir", default="."); t.add_argument("--corpus", required=True, help="corpus whose concept nodes terms may name")
+    t.add_argument("--strings", required=True, help="vocab/string_to_entries.json")
+    t.add_argument("--taxonomy", required=True, help="the construct taxonomy (taxonomy.json)")
+    t.add_argument("--normalize", required=True, help="cogat_normalize.json"); t.add_argument("--overrides", required=True, help="cogat_overrides.json")
+    t.add_argument("--workers", type=int, default=16); t.add_argument("--out", required=True, help="directory")
+    t.set_defaults(func=_claim_targets)
+    w = sub.add_parser("claim-search", help="stance items: sentences naming a paper's own conditions and a construct")
+    w.add_argument("--papers", nargs="+", required=True, help="paper text directories")
+    w.add_argument("--targets", required=True, help="claim-targets' output directory")
+    w.add_argument("--inventory", required=True, help="task inventory JSON (stems, names, patterns)")
+    w.add_argument("--workers", type=int, default=16); w.add_argument("--out", required=True, help="items JSON lines")
+    w.set_defaults(func=_claim_search)
     k = sub.add_parser("check-features", help="Neurostore's feature code on its own stored records vs its stored features")
     k.add_argument("--records", required=True, help="sql/feature_parity.sql output (JSON lines)"); k.set_defaults(func=_check_features)
     a = p.parse_args(argv)
