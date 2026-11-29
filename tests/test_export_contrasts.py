@@ -55,7 +55,7 @@ class Peaks:
 
 
 class Features:
-    """the catalog's features: p1 relabelled, p2 absent from the catalog"""
+    """the records' features: p2 has no record"""
 
     def __init__(self, by_paper):
         self.by_paper = by_paper
@@ -69,36 +69,32 @@ class Rows(list):
         self.append(list(row))
 
 
-def test_export_takes_the_sources_features_and_falls_back_to_neurostores():
-    old = f(task_ids=["hedtsk_flanker"], task_family_ids=["conflict"])
+def test_export_takes_the_records_features_and_leaves_out_what_the_record_does_not_name():
     papers = [
-        ("p1", [SourceAnalysis("a1", "k1", features=old, peaks=[("1", "2", "3", "MNI"), ("4", "5", "6", "MNI")]),
-                SourceAnalysis("a2", "k2", features=old, peaks=[("7", "8", "9", "TAL")]),          # record dropped k2
-                SourceAnalysis("a3", "k3", features=old, peaks=[("0", "0", "0", "MNI")])]),        # now patients
-        ("p2", [SourceAnalysis("a4", "k4", features=f(has_healthy=None, has_patients=None, contrast_positive="a\tb"),
-                               peaks=[("1", "1", "1", "MNI")])]),
+        ("p1", [SourceAnalysis("a1", "k1", peaks=[("1", "2", "3", "MNI"), ("4", "5", "6", "MNI")]),
+                SourceAnalysis("a2", "k2", peaks=[("7", "8", "9", "TAL")]),          # the record dropped k2
+                SourceAnalysis("a3", "k3", peaks=[("0", "0", "0", "MNI")])]),        # patients in the record
+        ("p2", [SourceAnalysis("a4", "k4", peaks=[("1", "1", "1", "MNI")])]),         # no record for the paper
     ]
-    fresh = {"p1": {"k1": f(task_ids=["hedtsk_stroop", "hedtsk_color"]),
+    fresh = {"p1": {"k1": f(task_ids=["hedtsk_stroop", "hedtsk_color"], contrast_positive="a\tb"),
                     "k3": f(has_patients=True, task_ids=["hedtsk_flanker"])}}
     rows = Rows()
     summary = ExportContrasts(Peaks(papers), Features(fresh), rows).run("unstated-is-healthy")
     assert rows == [
-        ["a1", "p1", "hedtsk_stroop,hedtsk_color", "conflict", "contrast", "incongruent", "congruent", "", "1", "2", "3", "MNI"],
-        ["a1", "p1", "hedtsk_stroop,hedtsk_color", "conflict", "contrast", "incongruent", "congruent", "", "4", "5", "6", "MNI"],
-        ["a4", "p2", "hedtsk_stroop", "conflict", "contrast", "a b", "congruent", "", "1", "1", "1", "MNI"],
+        ["a1", "p1", "hedtsk_stroop,hedtsk_color", "conflict", "contrast", "a b", "congruent", "", "1", "2", "3", "MNI"],
+        ["a1", "p1", "hedtsk_stroop,hedtsk_color", "conflict", "contrast", "a b", "congruent", "", "4", "5", "6", "MNI"],
     ]
-    assert summary["peaks"] == {"left out: the record no longer names the analysis": 1, "exported": 3}
-    assert summary["contrasts"] == 2 and summary["papers exported"] == 2
-    assert summary["papers"] == {"features from the source": 1, "Neurostore's features (not in the source)": 1}
-    # 3 peaks compared (a1 x2, a3): task_ids differ on a1 only, has_patients on a3 only
-    assert summary["share of peaks whose feature equals Neurostore's"]["task_ids"] == round(1 / 3, 4)
-    assert summary["share of peaks whose feature equals Neurostore's"]["has_patients"] == round(2 / 3, 4)
+    assert summary["peaks"] == {"left out: the record does not name the analysis": 1, "exported": 2,
+                                "left out: no record for the paper": 1}
+    assert summary["peaks left out by the selection"] == {"not selected": 1}
+    assert summary["contrasts"] == 1 and summary["papers exported"] == 1
+    assert summary["papers"] == {"with a record": 1, "no record": 1}
 
 
 def test_old_rule_drops_the_unstated_paper():
-    papers = [("p2", [SourceAnalysis("a4", "k4", features=f(has_healthy=None, has_patients=None), peaks=[("1", "1", "1", "MNI")])])]
+    papers = [("p2", [SourceAnalysis("a4", "k4", peaks=[("1", "1", "1", "MNI")])])]
     rows = Rows()
-    ExportContrasts(Peaks(papers), Features({}), rows).run("healthy-only")
+    ExportContrasts(Peaks(papers), Features({"p2": {"k4": f(has_healthy=None, has_patients=None)}}), rows).run("healthy-only")
     assert rows == []
 
 

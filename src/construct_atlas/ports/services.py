@@ -4,22 +4,21 @@ They are declared so new code is written against them; their adapters are the ne
 """
 from __future__ import annotations
 
-from dataclasses import dataclass, field
+from dataclasses import dataclass
 from typing import Any, Iterator, Mapping, Optional, Protocol, Sequence
 
 
 @dataclass(frozen=True)
 class SourceAnalysis:
     """One Neurostore analysis with peaks: its id, its record key (`source_id`), its sign split (`half`,
-    `original_analysis`, both empty when it is not one), its outcome and role, the features Neurostore holds for it
-    (empty when the source read none), and its peaks as (x, y, z, space) strings as Neurostore stores them. The
-    outcome defaults to a significant effect, which a source that only reads significant analyses need not state."""
+    `original_analysis`, both empty when it is not one), its peaks as (x, y, z, space) strings as Neurostore stores
+    them, and its outcome and role. The outcome defaults to a significant effect, which a source that only reads
+    significant analyses need not state."""
 
     analysis_id: str
     key: str
     half: str = ""
     original: str = ""
-    features: Mapping[str, Any] = field(default_factory=dict)
     peaks: Sequence[Sequence[str]] = ()
     outcome: str = "significant_effect"
     role: str = ""

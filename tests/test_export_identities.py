@@ -55,7 +55,7 @@ def test_export_writes_rows_and_identities(tmp_path):
     assert summary["contrasts matched through a revision map"] == 1
     assert summary["contrasts whose outcome is the record's"] == 1
     assert summary["peaks left out by the selection"] == {"not a significant effect": 2}
-    assert summary["peaks"] == {"exported": 2, "left out: no record for the paper and no Neurostore features": 1}
+    assert summary["peaks"] == {"exported": 2, "left out: no record for the paper": 1}
 
 
 def test_identities_file_is_json_lines(tmp_path):
@@ -89,3 +89,24 @@ def test_catalog_revisions_by_paper(tmp_path):
 def test_task_stem_falls_back_to_the_id_for_a_task_with_none(tmp_path):
     assert inventory(tmp_path).stem("hedtsk_emotional_stroop") == "stroop"
     assert inventory(tmp_path).stem("hedtsk_unknown") == "hedtsk_unknown"
+
+
+def test_record_directory_reads_the_index_and_links_papers_through_the_catalog(tmp_path):
+    import gzip
+    import pytest
+    pytest.importorskip("neurostore")           # the adapter computes features with Neurostore's own code
+    from construct_atlas.adapters.neurostore import RecordDirectory
+    db = sqlite3.connect(tmp_path / "c.sqlite")
+    db.execute("CREATE TABLE artifacts (article_id, stage, status, summary)")
+    for paper, article in (("p1", "art1"), ("p2", "art2"), ("p3", "art3")):
+        db.execute("INSERT INTO artifacts VALUES (?, 'record_upload', 'ok', ?)", (article, json.dumps({"base_study_id": paper})))
+    db.commit(); db.close()
+    (tmp_path / "blobs" / "ab").mkdir(parents=True)
+    with gzip.open(tmp_path / "blobs" / "ab" / "abcd.json.gz", "wt") as f:
+        json.dump({"analyses": []}, f)
+    (tmp_path / "index.jsonl").write_text(
+        json.dumps({"article_id": "art1", "blob": "abcd"}) + "\n" + json.dumps({"article_id": "art2", "blob": None, "why": "x"}) + "\n")
+    records = RecordDirectory(tmp_path, tmp_path / "c.sqlite", CatalogRevisions(tmp_path / "c.sqlite"))
+    assert records.for_paper("p1", []) == {}     # migrated record, no analyses named
+    assert records.for_paper("p2", []) is None   # not migrated
+    assert records.for_paper("p3", []) is None   # no article in the index

@@ -49,7 +49,7 @@ def _export_contrasts(a: argparse.Namespace) -> None:
     from .adapters.neurostore import CatalogFeatures, CatalogRevisions, JsonLines, PeakExportFile, RecordDirectory, TsvRows
     from .application.export_contrasts import ExportContrasts
     revisions = CatalogRevisions(a.catalog)
-    features = RecordDirectory(a.records, revisions) if a.records else CatalogFeatures(a.catalog, revisions, a.source)
+    features = RecordDirectory(a.records, a.catalog, revisions) if a.records else CatalogFeatures(a.catalog, revisions, a.source)
     inventory = JsonTaskInventory(a.inventory)
     with TsvRows(a.out) as sink, JsonLines(a.out + ".identities.jsonl") as identities:
         summary = ExportContrasts(PeakExportFile(a.peaks), features, sink, identities, inventory.stem).run(a.rule)
@@ -112,7 +112,7 @@ def main(argv: list[str] | None = None) -> None:
     s = sub.add_parser("export-contrasts", help="the contrast export and each analysis's identity, features from records")
     s.add_argument("--peaks", required=True, help="every analysis with peaks (scripts/export_peaks.sh)")
     s.add_argument("--catalog", required=True, help="the ns-pond catalog.sqlite (read-only): revision maps, and the records")
-    s.add_argument("--records", help="a directory of migrated records (<article>.json.gz, index.json) instead of the catalog's")
+    s.add_argument("--records", help="the migration's records directory (index.jsonl, blobs/) instead of the catalog's records")
     s.add_argument("--source", default="ns-27b", help="the record source in the catalog")
     s.add_argument("--inventory", required=True, help="task inventory JSON (task stems)")
     s.add_argument("--rule", default="unstated-is-healthy", choices=RULES, help="which analyses count as healthy")

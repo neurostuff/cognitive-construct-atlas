@@ -5,8 +5,7 @@
 - `CatalogFeatures`, `RecordDirectory`: the features of a paper's analyses from its current record, computed by
   Neurostore's own `record_features` and matched to analyses as `sync_analysis_features` matches them, then through the
   upload's revision maps (`domain/record_keys.py`). The catalog's records are the ns-pond catalog's current `normalize`
-  records; the directory's are migrated records, `<article>.json.gz` files with an `index.json` of {base study id:
-  article id}. Both need an environment with the Neurostore backend installed (docs/REBUILD.md).
+  records; the directory's are the migration's records (`index.jsonl` and `blobs/`). Both need an environment with the Neurostore backend installed (docs/REBUILD.md).
 - `CatalogRevisions`: the upload's revision steps per paper, from the catalog (opened read-only).
 - `AnalysisKeysFile`: the record keys of the previous release's analyses (sql/analysis_keys.sql).
 - `TsvRows`, `JsonLines`: export rows as a headerless TSV file; records as a JSON-lines file.
@@ -43,7 +42,7 @@ class PeakExportFile:
                 a = papers.setdefault(r["base_study_id"], {}).setdefault(r["analysis_id"], {"row": r, "peaks": []})
                 a["peaks"].append((r["x"], r["y"], r["z"], r["space"]))
         for paper, analyses in papers.items():
-            yield paper, [SourceAnalysis(i, a["row"]["key"], a["row"]["half"], a["row"]["original"], {}, tuple(a["peaks"]),
+            yield paper, [SourceAnalysis(i, a["row"]["key"], a["row"]["half"], a["row"]["original"], tuple(a["peaks"]),
                                          a["row"]["outcome"], a["row"]["role"]) for i, a in analyses.items()]
 
 
@@ -75,45 +74,48 @@ class CatalogRevisions:
         return self._steps.get(paper, [])
 
 
-class CatalogFeatures:
+class _RecordFeatures:
+    """features of a paper's analyses from the record at PATHS[ARTICLES[paper]], None when there is none"""
+
+    def __init__(self, articles: Mapping[str, str], paths: Mapping[str, Path], revisions: RevisionSource):
+        record_features_for({}, ())   # fail here, not mid-export, when the Neurostore backend is not installed
+        self.articles, self.paths, self.revisions = articles, paths, revisions
+
+    def for_paper(self, paper: str, analyses: Sequence[SourceAnalysis]) -> Optional[Mapping[str, Mapping[str, Any]]]:
+        path = self.paths.get(self.articles.get(paper, ""))
+        if path is None:
+            return None
+        with gzip.open(path) as f:
+            return record_features_for(json.load(f), analyses, self.revisions.steps(paper))
+
+
+class CatalogFeatures(_RecordFeatures):
     """CATALOG is the ns-pond catalog.sqlite; its blobs are beside it. SOURCE is the record source (ns-27b)."""
 
     def __init__(self, catalog: str | Path, revisions: RevisionSource, source: str = "ns-27b"):
-        record_features_for({}, ())   # fail here, not mid-export, when the Neurostore backend is not installed
-        self.blobs = Path(catalog).parent / "blobs"
-        self.revisions = revisions
         db = _open(catalog)
-        self.article = _articles(db)
-        self.record = {a: blob for a, blob in db.execute(
+        blobs = Path(catalog).parent / "blobs"
+        paths = {a: blobs / blob[:2] / f"{blob}.json.gz" for a, blob in db.execute(
             "SELECT article_id, blob FROM artifacts WHERE stage = 'normalize' AND status = 'ok' AND source = ?",
             (source,)) if blob}
+        articles = _articles(db)
         db.close()
-
-    def for_paper(self, paper: str, analyses: Sequence[SourceAnalysis]) -> Optional[Mapping[str, Mapping[str, Any]]]:
-        article = self.article.get(paper)
-        blob = self.record.get(article) if article else None
-        if blob is None:
-            return None
-        with gzip.open(self.blobs / blob[:2] / f"{blob}.json.gz") as f:
-            return record_features_for(json.load(f), analyses, self.revisions.steps(paper))
+        super().__init__(articles, paths, revisions)
 
 
-class RecordDirectory:
-    """DIRECTORY holds `<article>.json.gz` records and `index.json`, {base study id: article id}"""
+class RecordDirectory(_RecordFeatures):
+    """DIRECTORY is the migration's output: `index.jsonl` (one line per article, with its `blob`, null when the article
+    was not migrated) and `blobs/<first two characters>/<blob>.json.gz`. Papers are linked to articles by the catalog."""
 
-    def __init__(self, directory: str | Path, revisions: RevisionSource):
-        record_features_for({}, ())
-        self.dir = Path(directory)
-        self.revisions = revisions
-        with open(self.dir / "index.json") as f:
-            self.article = json.load(f)
-
-    def for_paper(self, paper: str, analyses: Sequence[SourceAnalysis]) -> Optional[Mapping[str, Mapping[str, Any]]]:
-        article = self.article.get(paper)
-        if article is None:
-            return None
-        with gzip.open(self.dir / f"{article}.json.gz") as f:
-            return record_features_for(json.load(f), analyses, self.revisions.steps(paper))
+    def __init__(self, directory: str | Path, catalog: str | Path, revisions: RevisionSource):
+        directory = Path(directory)
+        with open(directory / "index.jsonl") as f:
+            lines = [json.loads(line) for line in f if line.strip()]
+        paths = {x["article_id"]: directory / "blobs" / x["blob"][:2] / f"{x['blob']}.json.gz" for x in lines if x["blob"]}
+        db = _open(catalog)
+        articles = _articles(db)
+        db.close()
+        super().__init__(articles, paths, revisions)
 
 
 def record_features_for(record: Mapping[str, Any], analyses: Sequence[SourceAnalysis],

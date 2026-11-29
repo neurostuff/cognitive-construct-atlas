@@ -34,13 +34,13 @@ construct-atlas export-contrasts --peaks peaks.tsv --catalog /data/alejandro/pro
     # ~2 min on beast. Writes export.tsv, export.tsv.identities.jsonl, export.tsv.summary.json
 ```
 
-- **Records:** by default the catalog's current `normalize` records. `--records DIR` reads the migrated records instead:
-  `DIR/<article>.json.gz` and `DIR/index.json`, `{base study id: article id}`. The catalog is still read, for the
-  revision maps.
+- **Records:** by default the catalog's current `normalize` records. `--records DIR` reads the migration's records instead
+  (`DIR/index.jsonl`, one line per article with its `blob`, and `DIR/blobs/xx/<blob>.json.gz`; an article with a null
+  blob has no record). The catalog is still read, for the paper-to-article links and the revision maps.
 - **Identities file:** one JSON line per exported analysis: `analysis`, `paper`, `tasks`, `kind`, `direction`,
   `identity` (`task` as inventory stems, `positive`, `negative`, `held`, `material`, `frame`), `poolable`, `material`.
   It reads Neurostore's #1978 columns (`task_ids`, `contrast_kind`, `contrast_positive_facets`,
-  `contrast_negative_facets`, `contrast_held_facets`) and `contrast_direction`; with a Neurostore that lacks them (the
+  `contrast_negative_facets`, `contrast_held_facets`) and `contrast_direction` (study_schema's values: `task>baseline`, `baseline>task`, `patients>controls`, `controls>patients`, `positive`, `negative`, `none`); with a Neurostore that lacks them (the
   release, v0.26) every analysis has no kind and step 4 leaves it out.
 - **Environment:** `export-contrasts` imports Neurostore's backend. Make a venv with the Neurostore that has the
   record features (`uv venv -p 3.14 venv-ns && VIRTUAL_ENV=venv-ns uv pip install -e <neurostore>/store/backend -e .`).
@@ -62,8 +62,7 @@ construct-atlas export-contrasts --peaks peaks.tsv --catalog /data/alejandro/pro
     ```
   - Read the summary: papers with a record, peaks left out and why (no record for the paper; the record does not name
     the analysis; not a significant effect; not selected), analyses matched through a revision map or with the
-    record's outcome. The "share of peaks whose feature equals Neurostore's" block compares with features
-    `peaks.sql` no longer reads, so it is not meaningful.
+    record's outcome.
   - Against the previous release: step 4's carry-over counts, and why the rest do not reach the export
     (`why_lost.py`, `why_succ.py` in the 2026-11-28 work directory). A loss that is not explained by the new labels is
     a bug to fix before going on.
@@ -133,7 +132,7 @@ record (task-design-v4), not from the contrast hub. Three commands; the author r
 
    By the record's kind and direction (`domain/authors.py`): `condition_vs_baseline` `task>baseline` and `main_effect`
    `positive` take the task's constructs; `baseline>task` and `main_effect` `negative` the deactivation author;
-   no task, `no_contrast`, or a baseline or main effect with no stated direction is left out and listed with its reason;
+   no task, `no_contrast`, a group comparison (`patients>controls`, `controls>patients`), or a baseline or main effect with no task-side or deactivation direction is left out and listed with its reason;
    every other kind, including `condition_vs_condition`, takes the most specific of: its own carried constructs, its
    identity's pool, its task's constructs.
 
