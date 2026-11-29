@@ -51,19 +51,20 @@ class ClaimTargets:
                 ident = identity(c["features"], self.stem_of)
                 if not ident.poolable:
                     continue
+                scope = scopes.setdefault(",".join(sorted(ident.task)), {"atoms": set(), "sides": {}})
+                scope["atoms"] |= ident.positive | ident.negative | ident.held | ident.material
+                # a construct term naming one of the paper's conditions ("reading" in typing > reading) is the condition
+                scope["atoms"] |= {fold(x) for f in ("contrast_positive", "contrast_negative")
+                                   for x in (c["features"].get(f) or "").split(" | ")}
                 pos, neg = _names(c["features"].get("contrast_positive"), self.terms), \
                     _names(c["features"].get("contrast_negative"), self.terms)
                 if not pos or not neg:
                     n["plain comparisons without side names"] += 1
                     continue
                 key = ident.key("pool")
-                scope = scopes.setdefault(",".join(sorted(ident.task)), {"atoms": set(), "sides": {}})
-                scope["atoms"] |= ident.positive | ident.negative | ident.held
-                # a construct term naming one of the paper's conditions ("reading" in typing > reading) is the condition
-                scope["atoms"] |= {fold(x) for f in ("contrast_positive", "contrast_negative")
-                                   for x in (c["features"].get(f) or "").split(" | ")}
                 scope["sides"].setdefault(str(key_to_json(key)), (key_to_json(key), sorted(pos), sorted(neg)))
                 n["plain comparisons"] += 1
+            scopes = {s: v for s, v in scopes.items() if v["sides"]}
             if scopes:
                 targets[article] = {"paper": paper, "scopes": {
                     s: {"atoms": sorted(v["atoms"]), "sides": list(v["sides"].values())} for s, v in scopes.items()}}
