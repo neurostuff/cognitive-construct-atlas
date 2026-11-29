@@ -1,6 +1,6 @@
 # The atlas on ns-pond's v4 contrast structure
 
-Status: design, 2026-11-28; identity adopted 2026-11-29 (§2). Built in the package 2026-11-29: the export (§1), the identity (§2), the author rule (§3), carry-over and pooling with its gate (§4); not built: candidates (§4.3) and the fill (§5). Measurements are from beast `/data2/james/atlas-catalog-20261128/` (`recover.py`, `carry.py`,
+Status: design, 2026-11-28; identity adopted 2026-11-29 (§2). Built in the package 2026-11-29: the export (§1), the identity (§2), the author rule (§3), carry-over and pooling with its gate (§4), the benchmark, the coarse level and the claims fill (§5); not built: candidates (§4.3) and Claude attribution per identity. Measurements are from beast `/data2/james/atlas-catalog-20261128/` (`recover.py`, `carry.py`,
 `why_succ.py`, `why_lost.py`), against the release corpus `corpus_w_B.json` (27,905 analyses).
 
 ## Question
@@ -165,34 +165,58 @@ the task fallback.
 
 Every source is scored on one benchmark before it is used (`construct-atlas bench-constructs`, `domain/benchmark.py`).
 
-**Truth.** The carried analyses the author rule gives their own constructs, whose release constructs were read from
-the analysis rather than copied from its task. `release_source` replays the release's author rule
-(`contrast_construct_authors.py`) over its tiers (`contrast_hub/v7/constructs_dir/contrast_constructs_phase.json`,
-the file the release corpus was built from: its tiers match the corpus's concept authors). Of the 25,013 carried
-analyses, the 2026-11-29 export (records-v4b) has [[N_OWN]] under the own rule, by release source: [[SOURCES]]. The
-truth is the [[N_TRUTH]] whose source is `codex` (Codex's attribution of the hub entry), `paper` (Claude's reading of
+**Truth.** The carried analyses the author rule gives their own constructs, whose release constructs were read from the
+analysis rather than copied from its task. `release_source` replays the release's author rule
+(`contrast_construct_authors.py`) over its tiers (`contrast_hub/v7/constructs_dir/contrast_constructs_phase.json`, the
+file the release corpus was built from: its tiers match the corpus's concept authors). Of the 25,013 carried analyses,
+the 2026-11-29 export (records-v4b) has 16,418 under the own rule, by release source: `paper` 7,182, `codex` 6,454,
+`task` 1,314, `claims` 815, `paper_phase` 633, and 23 `atlas` or hierarchy. The truth is the 15,104 (2,867 + 2,831
+papers in the two halves) whose source is `codex` (Codex's attribution of the hub entry), `paper` (Claude's reading of
 the analysis's paper), `paper_phase`, `claims`, `atlas` or a hierarchy tier; `task` (a task-vs-rest contrast took its
 task's constructs) is not truth, since it only rewards copying the task.
 
-`codex` and `claims` truth was made per hub entry, so analyses of one entry in different papers share it: a pool
-across papers reproduces it more easily than truth read per analysis. The tables below also give `paper` alone.
+`codex` and `claims` truth was made per hub entry, so analyses of one entry in different papers share it: a pool across
+papers reproduces it more easily than truth read per analysis. The tables below also give `paper` alone.
 
 **Protocol.** Each source predicts an analysis's constructs from evidence that leaves out its own paper, or abstains.
 Verdicts as the gate's: exact 1, parent or child 0.5, different 0. Per source: coverage (share predicted), the mean
 score where it predicts, and the release score, the mean over all truth with an abstention scored as the task's
-constructs (what the release gets; 0 where the task has none). 95% intervals resample papers (1,000 draws). Papers
-split in halves by the first byte of sha256(paper id); every threshold below is chosen on the tuning half and reported
-on the held-out half. A claims source is scored without the `claims` tier, which the old claims pipeline made.
+constructs (what the release gets; 0 where the task has none). 95% intervals resample papers (1,000 draws). Papers split
+in halves by the first byte of sha256(paper id); every threshold below is chosen on the tuning half and reported on the
+held-out half. A claims source is scored without the `claims` tier, which the old claims pipeline made.
 
-[[TABLES]]
+Held-out half (7,274 analyses in 2,831 papers), without the `claims` tier so every source is on the same truth:
+
+| source | coverage | score where predicting (95% CI) | release score (95% CI) | paired gain over the task (95% CI) |
+|---|---|---|---|---|
+| task (baseline) | 0.717 | 0.278 (0.267–0.291) | 0.200 (0.190–0.210) | |
+| identity pool (§4, as built) | 0.027 | 0.653 (0.601–0.708) | 0.209 (0.199–0.219) | +0.009 (+0.007–+0.011) |
+| coarse, gated | 0.110 | 0.615 (0.582–0.647) | 0.237 (0.225–0.248) | +0.037 (+0.032–+0.042) |
+| claims, record-grounded, per identity, gated | 0.005 | 0.514 (0.395–0.635) | 0.201 (0.191–0.211) | +0.001 (+0.001–+0.003) |
+| claims, record-grounded, per `(stem, compared)`, gated | 0.013 | 0.469 (0.392–0.547) | 0.201 (0.192–0.211) | |
+| claims, literature, per `(stem, compared)`, gated | 0.080 | 0.325 (0.299–0.354) | 0.209 (0.199–0.219) | +0.010 (+0.006–+0.013) |
+| identity pool > coarse | 0.113 | 0.613 (0.581–0.645) | 0.238 (0.226–0.249) | +0.038 (+0.032–+0.043) |
+| identity pool > coarse > literature (wired) | 0.149 | | 0.242 | +0.004 (+0.002–+0.006) over pool > coarse |
+| ... > record-grounded claims as well | 0.150 | | 0.242 | +0.004 (+0.002–+0.006) over pool > coarse |
+
+With the `claims` tier (7,678 analyses): task 0.212 (0.201–0.222), identity pool 0.228 (0.217–0.239), coarse, gated
+0.262 (0.249–0.274), identity pool > coarse 0.262 (0.250–0.275). The tuning half agrees on every comparison (task 0.207,
+coarse, gated 0.242, pool > coarse > literature 0.248, +0.004 (+0.002–+0.007) over pool > coarse).
+
+By tier (held-out): the gains are in `codex` truth (task 0.187, pool > coarse 0.251, coverage 0.145, 0.731 where it
+predicts). On `paper` truth, read per analysis, the levels predict less often and less well (coarse covers 0.09 at 0.42
+where it predicts, against the task's 0.29) and the release score moves from 0.198 to 0.212 (pool > coarse) and 0.217
+with every claims source after them. Pooling across papers mostly reproduces what Codex said of a hub entry;
+per-analysis readings are harder to reach without reading the analysis.
 
 **The levels.**
 - *Identity pool* (§4): the strict majority of the identity's carried papers, 2+ papers, gated.
 - *Coarse*: the identities with the same task and compared conditions, any held; the strict majority of all their
   papers, 2+ papers, gated per identity, used where its identity has no carried analysis outside the analysis's paper
-  (so it can fill identities nothing carried). On the tuning half the strict majority beat a plurality ([[PLURALITY]])
-  and the plan's "constructs every held group shares, else their lowest common parent" ([[SHARED]]); 2 papers beat 3
-  and 4 ([[MINPAPERS]]).
+  (so it can fill identities nothing carried). On the tuning half the strict majority beat a plurality (0.267 against
+  0.254, gated) and the plan's "constructs every held group shares, else their lowest common parent" (0.267 against
+  0.251); 2 papers beat 3 and 4 (0.267, 0.260, 0.256). The gate costs it 0.002 (0.001–0.004, paired) on the held-out
+  half and 0.004 on the tuning half; it is kept, as every level is gated per identity.
 - *Claims, record-grounded*: `claim-targets` reads each imaging paper's record: every plain comparison's identity and
   the names Neurostore's features give each side (`contrast_positive`, `contrast_negative`). `claim-search` reads every
   sentence of the paper's main sections naming a condition and a construct term outside it (`domain/claims.py`: the
@@ -200,22 +224,31 @@ on the held-out half. A claims source is scored without the `claims` tier, which
   that is one of the paper's own condition names is blocked). A sentence naming both sides names that identity; naming
   one side names every identity with it. The stance model (`contrast_hub/v7/stance_ft_model`, applied with
   `legacy/contrast_hub/ft_stance.py apply`; it reproduces its 2026-11-12 labels on the 120 hand-sample pairs) credits
-  the construct to the comparison (A) or its reverse (B). [[RECORD_COUNTS]]
+  the construct to the comparison (A) or its reverse (B). 5,521 of the imaging papers have a record with named plain
+  comparisons (19,571 comparisons; 3,538 more have no usable side names): 24,108 items in 1.45M sentences, 13,766
+  credits in 2,890 articles, 31 identities with a pooled construct, reaching 996 exported analyses. Its gain is too
+  small to matter (above), so it is not wired.
 - *Claims, literature*: a per-stem dictionary from the records (a condition name is kept for a stem when one atom set
-  has more than half its uses, in 2+ papers; atoms stated of the whole task left out): [[DICT]]. A sentence of a
-  literature paper naming two of its target task's conditions gives the atoms only one of them has, a `(stem, compared)`
-  key. [[LIT_COUNTS]]
+  has more than half its uses, in 2+ papers; atoms stated of the whole task left out): 5,784 names for 196 stems, from
+  200,336 record conditions. A sentence of a literature paper naming two of its target task's conditions gives the atoms
+  only one of them has, a `(stem, compared)` key. 267,033 literature papers searched (58.7M sentences): 213,121 items,
+  67,777 credits in 24,388 articles, 2,576 `(stem, compared)` keys with a pooled construct, reaching 5,895 exported
+  own-rule analyses in 2,684 papers before the earlier levels and the gate.
 - Claims pool per key: a construct credited at p >= P in >= MIN articles, one more when all its credits are to the
   reversed comparison, the TOP most credited; a claim's paper is left out with the analysis's. Each claims source is
-  scored per identity and per `(stem, compared)`; P, MIN and TOP are tuned on the tuning half ([[CLAIM_PARAMS]]).
+  scored per identity and per `(stem, compared)`; P, MIN and TOP are tuned on the tuning half (literature: p >= 0.5, 1
+  article, every construct; record-grounded per identity: p >= 0.5, 3 articles, the top 2).
 
-**Wired into `pool-constructs`** ([[WIRED]]): an analysis takes its own carried constructs, else its identity's pool,
-else [[CHAIN]], else its task's, and `analysis_constructs.json` records which (`source`). On the full export, with the
-release corpus's task constructs: [[POOL_COUNTS]].
+**Wired into `pool-constructs`** (`--claims ITEMS:STANCE`, the literature search's items and stance labels): an analysis
+takes its own carried constructs, else its identity's pool, else the coarse level, else the literature claims about its
+compared conditions, each gated per identity, else its task's, and `analysis_constructs.json` records which (`source`).
+On the full export, with the release corpus's task constructs: of 43,265 analyses under the own rule, 16,418 carried,
+1,238 pool, 2,072 coarse, 990 claims, 15,685 task, 6,862 none (their tasks have no constructs in the release corpus):
+contrast-specific constructs for 4,300 of the 26,847 not carried (16.0%), against 1,238 (4.6%) from the pool alone.
 
-**Not done.** Claude attribution per identity (one reading covers every analysis of the identity) needs James's
-approval of the run. The claims search reads the 9,591 imaging papers in `pilot-results/imaging_papers/` (5,521 have a
-record with plain comparisons); the export's other papers' texts are in the ns-pond corpus.
+**Not done.** Claude attribution per identity (one reading covers every analysis of the identity) needs James's approval
+of the run. The claims search reads the 9,591 imaging papers in `pilot-results/imaging_papers/` (5,521 have a record
+with plain comparisons); the export's other papers' texts are in the ns-pond corpus.
 
 ### 6. Where the code goes
 
