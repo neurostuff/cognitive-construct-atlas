@@ -81,6 +81,19 @@ def _pool_constructs(a: argparse.Namespace) -> None:
     print(json.dumps(summary, indent=1))
 
 
+def _apply_constructs(a: argparse.Namespace) -> None:
+    from .application.apply_constructs import ApplyConstructs
+    summary = ApplyConstructs(JsonCorpusRepository(a.corpus_dir)).run(a.corpus_in, a.corpus_out, read_json(a.constructs))
+    print(json.dumps(summary, indent=1))
+
+
+def _contrast_modality(a: argparse.Namespace) -> None:
+    from .domain.modality import contrast_modality
+    with open(a.identities) as f:
+        out = {r["analysis"]: contrast_modality(r["modality"]) for r in map(json.loads, f)}
+    Path(a.out).write_text(json.dumps(out))
+
+
 def _bench_constructs(a: argparse.Namespace) -> None:
     from .adapters.legacy_hub import LegacyHubCatalog
     from .application.bench_constructs import BenchConstructs
@@ -188,6 +201,12 @@ def main(argv: list[str] | None = None) -> None:
     q.add_argument("--claims", required=True, help="the literature claims: claim-search ITEMS.jsonl:STANCE.json (ft_stance.py apply)")
     q.add_argument("--out", required=True)
     q.set_defaults(func=_pool_constructs)
+    m = sub.add_parser("contrast-modality", help="each exported analysis's modalities and material, for add_modality.py")
+    m.add_argument("--identities", required=True, help="export-contrasts' OUT.identities.jsonl")
+    m.add_argument("--out", required=True, help="contrast_modality.json"); m.set_defaults(func=_contrast_modality)
+    y = sub.add_parser("apply-constructs", help="pool-constructs' constructs as the corpus's construct authors")
+    y.add_argument("--corpus-dir", default="."); y.add_argument("--corpus-in", required=True); y.add_argument("--corpus-out", required=True)
+    y.add_argument("--constructs", required=True, help="pool-constructs' analysis_constructs.json"); y.set_defaults(func=_apply_constructs)
     b = sub.add_parser("bench-constructs", help="score the construct sources on the carried analyses, leaving each paper out")
     b.add_argument("--corpus-dir", default="."); b.add_argument("--corpus", required=True, help="the release corpus (corpus_w_B.json)")
     b.add_argument("--identities", required=True, help="export-contrasts' OUT.identities.jsonl")
