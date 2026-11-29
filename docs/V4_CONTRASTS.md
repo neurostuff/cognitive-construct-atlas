@@ -68,6 +68,8 @@ export must contain the same analyses.
 
 ### 2. The condition comparison replaces the hub's signature (James, 2026-11-29)
 
+The parts of a contrast, how each is standardized and examples from different tasks: `docs/CONTRAST_TAXONOMY.md`.
+
 The atlas's job is to say that "inc > con" in one study of a task is the same as "incongruent > congruent" in another
 study of that task. Comparisons are normalized **within their task**. A match across tasks is a bonus, not a
 requirement. The identity is **`(task, compared, held)`**, read from the record's effect cells.
