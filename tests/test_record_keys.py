@@ -29,3 +29,8 @@ def test_match_prefers_the_analyses_own_key_then_the_original_then_the_revision(
 def test_two_record_keys_reaching_one_current_key_name_none():
     steps = [{"map": {"a": ["c"], "b": ["c"]}}]
     assert match("c", "", "", {"a", "b"}, reached_through({"a", "b"}, steps)) is None
+
+
+def test_a_whole_analysis_with_an_original_named_is_not_an_inverse_half():
+    assert match("new", "", "k1", {"k1"}, {}) is None
+    assert match("new", "original", "k1", {"k1"}, {}) is None

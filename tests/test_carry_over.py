@@ -4,12 +4,12 @@ import sqlite3
 
 from construct_atlas.cli import main
 
-# the release: o1 still current; o2 revised (key old -> new); o3 and o4 reach the same successor; o5 has no key listed
+# the release (o4 listed before o3, so the lowest id is not the first read): o1 still current; o2 revised (key old -> new); o3 and o4 reach the same successor; o5 has no key listed
 CORPUS = {"docs": {
     "o1": {"ids": ["stroop", "background", "c:conflict", "c:attention"], "group": "p1", "foci": [[1, 2, 3, "MNI"]]},
     "o2": {"ids": ["stroop", "background", "c:conflict"], "group": "p1", "foci": [[4, 5, 6, "MNI"]]},
-    "o3": {"ids": ["flanker", "deactivation"], "group": "p2", "foci": [[7, 8, 9, "MNI"]]},
     "o4": {"ids": ["flanker", "c:inhibition"], "group": "p2", "foci": [[7.2, 8, 9, "MNI"]]},
+    "o3": {"ids": ["flanker", "deactivation"], "group": "p2", "foci": [[7, 8, 9, "MNI"]]},
     "o5": {"ids": ["flanker", "c:inhibition"], "group": "p2", "foci": [[0, 0, 0, "MNI"]]},
 }, "parents": {"stroop": [], "flanker": []}, "labels": {}}
 KEYS = "o1\tp1\tk1\no2\tp1\told\no3\tp2\tf1\no4\tp2\tf2\n"

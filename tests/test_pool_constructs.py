@@ -28,12 +28,13 @@ RECORDS = [
     # a carried analysis keeps its own constructs, whatever the pool
     rec("a5", "p6", "stroop", INC),
     rec("d1", "p1", "flanker", ident("flanker", "x:y", "x:z", "condition_vs_baseline"), "condition_vs_baseline", "task>baseline"),
+    rec("e2", "p1", "flanker", ident("flanker", "q:y", "q:z", "condition_vs_condition"), "condition_vs_condition", "none"),
     rec("d2", "p1", "flanker", ident("flanker", "x:y", "x:z", "condition_vs_baseline"), "condition_vs_baseline", "baseline>task"),
     rec("d3", "p1", "flanker", ident("flanker", "x:y", "x:z", "condition_vs_baseline"), "condition_vs_baseline", None),
     rec("e1", "p1", "flanker", ident("flanker", "x:y", "x:z", "condition_vs_condition"), "condition_vs_condition", "none"),
 ]
 CARRIED = {a: {"constructs": ["c:interference"]} for a in ("a1", "a2", "a3")}
-CARRIED.update({"a5": {"constructs": ["c:memory"]}, "b1": {"constructs": ["c:memory"]}, "b2": {"constructs": ["c:inhibition"]},
+CARRIED.update({"d1": {"constructs": ["c:memory"]}, "e1": {"constructs": ["c:memory"]}, "a5": {"constructs": ["c:memory"]}, "b1": {"constructs": ["c:memory"]}, "b2": {"constructs": ["c:inhibition"]},
                 "b3": {"constructs": ["c:inhibition"]}})
 
 
@@ -56,9 +57,11 @@ def test_pool_constructs_command(tmp_path):
         # (0). Fallback: the task has no constructs: 0. 0 is not above 0: the pool is not used.
         "b1": ("own", "carried", ["c:memory"]), "b2": ("own", "carried", ["c:inhibition"]),
         "b3": ("own", "carried", ["c:inhibition"]),
-        "d1": ("task", "task", ["c:inhibition"]), "d2": ("deactivation", "deactivation", []),
+        "d1": ("task", "task", ["c:inhibition"]),   # the task's, not the carried c:memory
+        "d2": ("deactivation", "deactivation", []),
         "d3": (None, "direction not stated", []),
-        "e1": ("own", "task", ["c:inhibition"]),
+        "e1": ("own", "carried", ["c:memory"]),      # one paper only: carried, no pool
+        "e2": ("own", "task", ["c:inhibition"]),     # nothing carried, no pool: the task's
     }
     pools = json.loads((out / "pools.json").read_text())
     by_task = {tuple(p["identity"]["task"]): p for p in pools.values()}
@@ -69,5 +72,6 @@ def test_pool_constructs_command(tmp_path):
     assert (stroop["papers"], stroop["analyses"], stroop["pool"], stroop["pool score"], stroop["fallback score"],
             stroop["used"]) == (4, 4, ["c:interference"], 0.75, 0.375, True)
     assert nback["used"] is False
+    assert len(pools) == 2                     # the flanker comparison has one carried paper: no pool
     summary = json.loads((out / "pool_constructs.summary.json").read_text())
     assert summary["pools used"] == 1 and summary["counts"]["left out: direction not stated"] == 1

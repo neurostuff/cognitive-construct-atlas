@@ -17,30 +17,39 @@ quoted below are from that run (beast `/data2/james/atlas-catalog-20261128/`).
 - Claude or Codex runs (paper readings, attribution) and TACC jobs cost money: James approves each run.
 - Every step writes into a new dated work directory. The previous release's files are inputs, never overwritten.
 
-## 1. Contrast export (package; being changed, see V4_CONTRASTS.md §1)
+## 1. Contrast export (package)
 
-Which analyses enter the atlas, with their task labels and peaks. Peaks and roles come from production Neurostore
-(they come from the coordinate parse, which re-normalizing does not change). Features (task labels, health, scope,
-measure, effect kind) and, where production has none, the outcome come from the paper's current record in the
-ns-pond catalog, computed by Neurostore's own `record_features`. The export is what production will hold once the
-records are uploaded.
+Which analyses enter the atlas, with their task labels, peaks and contrast identities. Peaks and roles come from
+production Neurostore (from the coordinate parse, which re-normalizing does not change): every analysis with peaks in
+the paper's current pipeline study. Features (task labels, health, scope, measure, effect kind, the contrast kind and
+facets) and, where production has no outcome, the outcome of a result analysis come from the paper's current record,
+computed by Neurostore's own `record_features`; record keys follow the upload's revision maps. The export is what
+production will hold once the records are uploaded.
 
 ```bash
-scripts/export_peaks.sh peaks.tsv          # production, read-only
+scripts/export_peaks.sh peaks.tsv                  # production, read-only: sql/peaks.sql
+scripts/export_peaks.sh keys.tsv analysis_keys     # sql/analysis_keys.sql, for step 4
 construct-atlas export-contrasts --peaks peaks.tsv --catalog /data/alejandro/projects/ns-pond/catalog/catalog.sqlite \
-    --rule unstated-is-healthy --out export.tsv     # ~2.5 min on beast; writes export.tsv.summary.json
+    --inventory legacy/contrast_hub/task_inventory_v3_9e96082b.json --rule unstated-is-healthy --out export.tsv
+    # ~2 min on beast. Writes export.tsv, export.tsv.identities.jsonl, export.tsv.summary.json
 ```
 
-- **Today's command reads only analyses that already have production features** (`sql/peaks.sql`). That loses every
-  analysis whose current record is not uploaded yet: 19,244 on 2026-11-28, so 32,952 analyses instead of 52,228. The
-  change (V4_CONTRASTS.md §1): read every analysis with peaks in the paper's current pipeline study, take the record's
-  outcome for result analyses production left without one, and follow the upload's revision maps from record keys to
-  current keys.
-- **Environment:** `export-contrasts` imports Neurostore's backend. Make a venv with the release Neurostore runs
-  (`uv venv -p 3.14 venv-ns && VIRTUAL_ENV=venv-ns uv pip install -e <neurostore>/store/backend -e .`). Its config
-  needs `CACHE_REDIS_URL` set at import; the adapter sets a dummy value.
+- **Records:** by default the catalog's current `normalize` records. `--records DIR` reads the migrated records instead:
+  `DIR/<article>.json.gz` and `DIR/index.json`, `{base study id: article id}`. The catalog is still read, for the
+  revision maps.
+- **Identities file:** one JSON line per exported analysis: `analysis`, `paper`, `tasks`, `kind`, `direction`,
+  `identity` (`task` as inventory stems, `positive`, `negative`, `held`, `material`, `frame`), `poolable`, `material`.
+  It reads Neurostore's #1978 columns (`task_ids`, `contrast_kind`, `contrast_positive_facets`,
+  `contrast_negative_facets`, `contrast_held_facets`) and `contrast_direction`; with a Neurostore that lacks them (the
+  release, v0.26) every analysis has no kind and step 4 leaves it out.
+- **Environment:** `export-contrasts` imports Neurostore's backend. Make a venv with the Neurostore that has the
+  record features (`uv venv -p 3.14 venv-ns && VIRTUAL_ENV=venv-ns uv pip install -e <neurostore>/store/backend -e .`).
+  Its config needs `CACHE_REDIS_URL` set at import; the adapter sets a dummy value.
 - **Health rule:** `unstated-is-healthy` (James, 2026-11-28) also keeps analyses whose groups state no health;
   `healthy-only` is the original export's rule.
+- **2026-11-29 run** (release Neurostore's features, before #1978): 52,228 contrasts, byte-identical to the prototype's
+  recovered export (`export_recovered_unstated-is-healthy.tsv`); 30 matched through a revision map, 19,274 with the
+  record's outcome.
 - **Checks:**
   - Parity of the feature code, before the export: recompute production's features from production's own stored
     records for a random sample of papers; every column must match, or the command exits non-zero.
@@ -51,12 +60,13 @@ construct-atlas export-contrasts --peaks peaks.tsv --catalog /data/alejandro/pro
         < sql/feature_parity.sql | grep -v -E '^(BEGIN|ROLLBACK)$' > feature_parity.jsonl
     construct-atlas check-features --records feature_parity.jsonl
     ```
-  - Read the summary: papers from the catalog vs fallback, analyses left out because no record names them, and the
-    share of analyses whose features equal production's (task labels 58%, health 96%, effect kind 98% on 2026-11-28).
-    A large shift in anything but the task labels means the records changed more than the labels.
-  - Against the previous release: how many of its analyses reach the new export (step 4's carry-over count) and why
-    the rest do not (`why_lost.py`, `why_succ.py` in the 2026-11-28 work directory). A loss that is not explained by
-    the new labels is a bug to fix before going on.
+  - Read the summary: papers with a record, peaks left out and why (no record for the paper; the record does not name
+    the analysis; not a significant effect; not selected), analyses matched through a revision map or with the
+    record's outcome. The "share of peaks whose feature equals Neurostore's" block compares with features
+    `peaks.sql` no longer reads, so it is not meaningful.
+  - Against the previous release: step 4's carry-over counts, and why the rest do not reach the export
+    (`why_lost.py`, `why_succ.py` in the 2026-11-28 work directory). A loss that is not explained by the new labels is
+    a bug to fix before going on.
 
 ## 2. Base corpus (legacy: task-networks)
 
@@ -86,28 +96,55 @@ MATERIAL=1 python code/add_modality.py corpus_constructs.json corpus_constructs_
   GPU) or a hand mapping that James approves. On 2026-11-28 the new sense tasks (touch, gustatory, olfactory,
   visceral, acupuncture) and the widened pain task needed hand mappings.
 
-## 4. Contrast-level construct authors (to build; design in V4_CONTRASTS.md)
+## 4. Contrast-level construct authors (package; design in V4_CONTRASTS.md)
 
-Corpus B gives a condition comparison its own constructs, not its task's. The contrast's identity and kind now come
-from the record (task-design-v4: kind, measure, baseline type, manipulated axes, each side's v3 atoms), not from the
-contrast hub, so this step is:
+Corpus B gives a condition comparison its own constructs, not its task's. The contrast's identity and kind come from the
+record (task-design-v4), not from the contrast hub. Three commands; the author rule is applied by the third.
 
-1. **Identity.** Read each analysis's condition comparison from its record: `(task, compared, held)`, where
-   `compared` is the condition atoms only one side's cells carry, and `held` those both sides carry, without the
-   stimulus material, which is a separate attribute a user may split on (V4_CONTRASTS.md §2). Comparisons are
-   normalized within their task. Only plain comparisons (`condition_vs_condition`) are pooled.
-2. **Authors by stated kind.** `condition_vs_baseline`, `task>baseline`: the task's constructs; `baseline>task`: the
-   deactivation author. `condition_vs_condition`: the contrast's own constructs (below), none until it has some.
-3. **Carry-over per analysis.** Trace every analysis of the previous release to its current analysis (same id; same
-   key in the paper's current study; the upload's revision map; identical rounded peak set) and carry its
-   contrast-level constructs, phase reading and audit verdict. 2026-11-28: 22,114 of 27,905 traced into the
-   recovered export; 2,509 more need a 27B re-record of their paper against the current parse (TACC SUs, James
-   approves); about 600 changed with the new labels; 2,192 were removed by revisions.
-4. **Pooling per identity.** An identity's constructs are the ones its carried analyses from 2+ papers agree on.
-   New analyses take their identity's pool. Looser matches (another task, another `held`, superset atoms) are
-   candidates a verifier admits. Gate first: leave-one-paper-out agreement with the carried analyses' own
-   constructs against the task fallback; pool only where it beats the fallback.
-5. **Fill, for identities nothing reaches**, each scored on held-out carried identities before use:
+1. **Identity** (step 1's identities file): `(task, compared, held)` with the material kept apart; only plain
+   comparisons (`condition_vs_condition`) are pooled (`domain/contrast_identity.py`).
+2. **Carry-over per analysis:**
+
+   ```bash
+   construct-atlas carry-over --corpus-dir ATM --corpus corpus_w_B.json --peaks peaks.tsv --keys keys.tsv \
+       --catalog CATALOG.sqlite [--phase PHASE_ATTRIBUTION.json] [--proposals ATM/audit/proposals.json ...] --out carry/
+   ```
+
+   Traces every analysis of the release corpus to its current analysis (same id; same key in the paper's current study;
+   the upload's revision maps; the same rounded peak set; each only when it names exactly one analysis). Writes
+   `carry/carried.json` (successor id: `from`, `how`, `constructs`, `phase`, `audited`), `carry/carry_map.json` (every
+   traced analysis with its successor or none) and `carry/carry_over.summary.json`. The constructs are the corpus's
+   concept authors, which already have the phase readings and the audits' changes applied; `phase` and `audited` flag
+   the analyses that had a phase reading (`--phase`, keys are analysis ids) or an audit verdict (`--proposals`).
+   2026-11-29: 25,013 of 27,905 reach a current analysis (22,114 of them are in the export); 2,192 have no successor and
+   110 several with the same peaks (590 more fold onto a successor another analysis already carried). The traced map
+   is identical to the prototype's `carry_map.json`.
+3. **Constructs per analysis:**
+
+   ```bash
+   construct-atlas pool-constructs --corpus-dir CORPUS_DIR --corpus corpus_constructs_mat.json \
+       --identities export.tsv.identities.jsonl --carried carry/carried.json --out constructs/
+   ```
+
+   Writes `constructs/analysis_constructs.json` (per exported analysis: `rule`, `constructs`, `source` or the
+   `reason` it is left out), `constructs/pools.json` (every identity carried by 2+ papers, with its pool, the gate's
+   scores and agreement counts, and whether it is used) and `constructs/pool_constructs.summary.json`. The corpus
+   supplies the tasks' constructs and the hierarchy.
+
+   By the record's kind and direction (`domain/authors.py`): `condition_vs_baseline` `task>baseline` and `main_effect`
+   `positive` take the task's constructs; `baseline>task` and `main_effect` `negative` the deactivation author;
+   no task, `no_contrast`, or a baseline or main effect with no stated direction is left out and listed with its reason;
+   every other kind, including `condition_vs_condition`, takes the most specific of: its own carried constructs, its
+   identity's pool, its task's constructs.
+
+   A pool: a construct a strict majority of an identity's carried papers carry (a paper votes for each construct any of
+   its analyses there carries), with at least 2 papers. The gate (`domain/pooling.py`): for each carried analysis,
+   leave its paper out and predict its constructs from the pool of the others and from the task; score each exact (1),
+   parent or child along the hierarchy (0.5) or different (0); an identity's pool is used only when its mean beats the
+   task's. An identity with one paper cannot be scored.
+4. **Candidates** (looser matches: another `held`, another task, superset atoms) are not built: a verifier admits each,
+   and none exists yet.
+5. **Fill, for identities nothing reaches**, each scored on held-out carried identities before use (not built):
    - claims, no LLM: `legacy/contrast_hub/condition_search.py` over sentences naming the identity's conditions
      (targets from the record's condition names and atoms), the fine-tuned DeBERTa stance classifier
      (`contrast_hub/v7/stance_ft_model`, no retrain needed), `cond_pool.py` across papers;

@@ -19,12 +19,13 @@ script is then deleted.
 ```
 
 - **`domain/`**: pure rules, no I/O. `contrast_identity` (which conditions a contrast compares, within its task;
-  the pools), `corpus` (analyses and their author nodes), `hierarchy` (kind-of edges, cycle
+  the pools), `authors` (the author rule by kind), `carry_trace` (release analyses to current ones), `pooling` (pools and
+  their gate), `record_keys` (record keys through the upload's revision maps), `corpus` (analyses and their author nodes), `hierarchy` (kind-of edges, cycle
   check), `normalization` (concept names onto nodes), `audit` (readers' verdicts into agreed changes; applying them),
   `release` (the release tables and Cognitive Atlas-shaped records).
 - **`ports/`**: `catalogs` (ContrastCatalog, ConceptRegistry, TaskInventory), `stores` (CorpusRepository, TableSink),
-  `services` (PaperTextSource, Reader, AnalysisSource, TopicModel, MapStore: declared for the stages still in
-  `legacy/`).
+  `services` (PeakSource, FeatureSource, RevisionSource, RowSink, RecordSink; PaperTextSource, Reader, AnalysisSource,
+  TopicModel, MapStore: declared for the stages still in `legacy/`).
 - **`adapters/`**: `files` (JsonCorpusRepository, DirectoryTableSink, CognitiveAtlasDump, JsonTaskInventory),
   `legacy_hub` (LegacyHubCatalog: the only module that imports `legacy/`).
 - **`application/`**: one module per use case; they take ports, never adapters.
@@ -40,7 +41,10 @@ construct-atlas export-release --corpus-dir ATM --corpus corpus_w_B.json --hub-d
     --connect ATM/cogat_connect.json --proposals ATM/audit/proposals.json ATM/audit/proposals2.json \
     --legacy-root legacy --out data
 construct-atlas check-features --records feature_parity.jsonl
-construct-atlas export-contrasts --peaks PEAKS.tsv --catalog CATALOG.sqlite [--rule unstated-is-healthy|healthy-only] --out EXPORT.tsv
+construct-atlas export-contrasts --peaks PEAKS.tsv --catalog CATALOG.sqlite --inventory INV [--records DIR] [--rule unstated-is-healthy|healthy-only] --out EXPORT.tsv
+construct-atlas carry-over --corpus-dir ATM --corpus corpus_w_B.json --peaks PEAKS.tsv --keys KEYS.tsv --catalog CATALOG.sqlite \
+    [--phase PHASE.json] [--proposals P.json ...] --out DIR
+construct-atlas pool-constructs --corpus-dir DIR --corpus CORPUS.json --identities EXPORT.tsv.identities.jsonl --carried carried.json --out DIR
 construct-atlas compile-audit --result READERS.json --packets PACKETS_DIR --out proposals.json [--inventory INV --moves-out moves.json]
 construct-atlas apply-audit --corpus-in IN.json --corpus-out OUT.json --proposals proposals.json --moves moves.json \
     [--normalize cogat_normalize.json --overrides cogat_overrides.json --concepts] [--edges]
@@ -50,7 +54,7 @@ construct-atlas apply-audit --corpus-in IN.json --corpus-out OUT.json --proposal
 
 | Stage | Port | Status |
 |---|---|---|
-| Contrast export: catalog features over Neurostore's peaks (`export-contrasts`) | PeakSource, FeatureSource, RowSink | in the package; same rows as the 2026-11-28 script run on the full corpus |
+| Contrast export: every analysis with peaks, features from records, identities (`export-contrasts`) | PeakSource, FeatureSource, RevisionSource, RowSink, RecordSink | in the package; same rows as the 2026-11-28 recovered export (52,228 contrasts) |
 | Release tables with Neurostore links | CorpusRepository, ContrastCatalog, ConceptRegistry, TaskInventory, TableSink | in the package; identical to `data/` |
 | Audit: compile readers' verdicts | (pure) | in the package |
 | Audit: apply to a corpus | CorpusRepository | in the package; identical to the corpus in use |
@@ -59,7 +63,8 @@ construct-atlas apply-audit --corpus-in IN.json --corpus-out OUT.json --proposal
 | Audit: detect candidates, build evidence packets | PaperTextSource, AnalysisSource, TopicModel | `legacy/contrast_hub/audit_candidates.py`, `audit_packets.py` |
 | Concept attribution from papers and by model | PaperTextSource, Reader | `legacy/contrast_hub/paper_attribute.py`, `attribute.py`, `claude_extract.py`, `codex_extract.py` |
 | Cognitive Atlas normalization, attachment, connection | Reader | `legacy/contrast_hub/cogat_*.py` |
-| Contrast identity and pools (docs/V4_CONTRASTS.md §2) | (pure) | in the package (`domain/contrast_identity.py`); carry-over and pooling with its gate to build |
+| Contrast identity and pools (docs/V4_CONTRASTS.md §2) | (pure) | in the package (`domain/contrast_identity.py`) |
+| Author rule by kind; carry-over per analysis; pooling per identity with its gate (docs/V4_CONTRASTS.md §3-4) | CorpusRepository, PeakSource, RevisionSource, TableSink | in the package (`domain/authors.py`, `carry_trace.py`, `pooling.py`; `carry-over`, `pool-constructs`); the traced map is identical to the 2026-11-28 prototype's |
 | Corpus building (contrast-level concept authors, within-task filter) | CorpusRepository | `legacy/contrast_hub/within_corpus.py`, `legacy/contrast_construct_authors.py` |
 | Model fitting, cross-validation, held-out tasks | TopicModel | `legacy/gibbs_init.py`, `cv_abs.py`, `zeroshot_tasks.py` (need the task-networks code) |
 | Concept and task maps, MKDAChi2, site data | TopicModel, MapStore | `legacy/construct_map*.py`, `export_taxonomy.py`, `mkda_chi2.py` |

@@ -18,8 +18,7 @@ def translate(keys: Collection[str], steps: Sequence[Mapping]) -> dict[str, set[
         current = {k}
         for step in steps:
             moved = step.get("map") or {}
-            if any(c in moved for c in current):
-                current = {n for c in current for n in moved.get(c, [c])}
+            current = {n for c in current for n in moved.get(c, [c])}
         out[k] = current
     return out
 
