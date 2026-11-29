@@ -76,7 +76,7 @@ def test_pool_constructs_command(tmp_path):
         "b3": ("own", "carried", ["c:inhibition"]),
         "d1": ("task", "task", ["c:inhibition"]),   # the task's, not the carried c:memory
         "d2": ("deactivation", "deactivation", []),
-        "d3": (None, "direction not stated", []),
+        "d3": ("task", "task", ["c:inhibition"]),   # no direction stated: the task side
         "e1": ("own", "carried", ["c:memory"]),      # one paper only: carried, no pool
         "e2": ("own", "claims", ["c:memory"]),       # nothing carried, no pool or coarse level: the literature's claim
     }
@@ -91,4 +91,4 @@ def test_pool_constructs_command(tmp_path):
     assert nback["used"] is False
     assert len(pools) == 2                     # the flanker comparison has one carried paper: no pool
     summary = json.loads((out / "pool_constructs.summary.json").read_text())
-    assert summary["pools used"] == 1 and summary["counts"]["left out: direction not stated"] == 1
+    assert summary["pools used"] == 1 and summary["counts"]["task: task"] == 2

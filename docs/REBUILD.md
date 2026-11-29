@@ -139,9 +139,10 @@ record (task-design-v4), not from the contrast hub. Three commands; the author r
    scores and agreement counts, and whether it is used) and `constructs/pool_constructs.summary.json`. The corpus
    supplies the tasks' constructs and the hierarchy.
 
-   By the record's kind and direction (`domain/authors.py`): `condition_vs_baseline` `task>baseline` and `main_effect`
-   `positive` take the task's constructs; `baseline>task` and `main_effect` `negative` the deactivation author;
-   no task, `no_contrast`, a group comparison (`patients>controls`, `controls>patients`), or a baseline or main effect with no task-side or deactivation direction is left out and listed with its reason;
+   By the record's kind and direction (`domain/authors.py`): `condition_vs_baseline` and `main_effect` take the task's
+   constructs, unless they are `baseline>task` or `negative`, which take the deactivation author (no direction stated
+   counts as the task side); no task, `no_contrast` or a group comparison (`patients>controls`, `controls>patients`)
+   is left out and listed with its reason;
    every other kind, including `condition_vs_condition`, takes the most specific of: its own carried constructs, its
    identity's pool, its task's constructs.
 

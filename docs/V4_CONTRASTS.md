@@ -129,11 +129,15 @@ does not. The hub's signatures, lexicon, `corpus_assign.json`, `key_coverage.py`
 
 | v4 kind, direction | authors |
 |---|---|
-| `condition_vs_baseline`, `task>baseline` | the task's constructs (the contrast is the task) |
+| `condition_vs_baseline`, `task>baseline` or no direction stated | the task's constructs (the contrast is the task) |
 | `condition_vs_baseline`, `baseline>task` | the deactivation author |
 | `condition_vs_condition`, either direction | the contrast's own constructs (below); none until it has some |
-| `main_effect`, positive / negative (to check: that v4 uses it for one-sided simple effects) | the task's constructs / deactivation |
-| no task, `no_contrast`, or not selected by step 1 | not in the corpus |
+| `main_effect`, `positive` or no direction stated / `negative` | the task's constructs / deactivation |
+| no task, `no_contrast`, a group direction, or not selected by step 1 | not in the corpus |
+
+A baseline contrast or a main effect with no direction stated is part of the task > baseline contrasts (James,
+2026-11-29). In the 2026-11-29 export every `main_effect` (3,415) and 233 `condition_vs_baseline` contrasts state none;
+they were left out before.
 
 The direction is the record's (its cells' positive and negative sides), in the key as `contrast_direction`. A baseline above a task is `condition_vs_baseline`, `baseline>task` since ns-pond#279; it was typed `condition_vs_condition` before (237 of 6,268 in 5,000 records). The inverse half of a Neurostore sign split takes the inverse direction.
 
