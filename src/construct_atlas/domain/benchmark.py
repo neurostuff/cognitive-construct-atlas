@@ -75,8 +75,8 @@ def verdict(predicted: Optional[Constructs], truth: Truth, parents: Parents) -> 
 
 
 def released(v: str, truth: Truth, parents: Parents) -> str:
-    """the verdict the release gets: the source's, or the task's where it abstains"""
-    return verdict(truth.fallback, truth, parents) if v == ABSTAIN else v
+    """the verdict the release gets: the source's, or the task's where it abstains (different when the task has none)"""
+    return agreement(truth.fallback, truth.constructs, parents) if v == ABSTAIN else v
 
 
 def chain(*sources: Predict) -> Predict:
@@ -136,12 +136,13 @@ def summarize(truth: Sequence[Truth], verdicts: Sequence[str], parents: Parents,
 
 
 def score(truth: Sequence[Truth], sources: Mapping[str, Predict], parents: Parents,
-          groups: Mapping[str, Callable[[Truth], str]] = {}, reps: int = 1000) -> tuple[dict, dict]:
+          groups: Mapping[str, Callable[[Truth], str]] = {}, reps: int = 1000,
+          halves: Sequence[str] = HALVES + ("all",)) -> tuple[dict, dict]:
     """every source on every truth analysis, leaving its paper out: (summary per source per half, and per group within
     each half; verdicts per analysis per source)"""
     verdicts = {name: [verdict(s(t, frozenset({t.paper})), t, parents) for t in truth] for name, s in sources.items()}
     out: dict = {}
-    for h in HALVES + ("all",):
+    for h in halves:
         idx = [i for i, t in enumerate(truth) if h == "all" or half(t.paper) == h]
         sub = [truth[i] for i in idx]
         out[h] = {name: summarize(sub, [v[i] for i in idx], parents, reps) for name, v in verdicts.items()}

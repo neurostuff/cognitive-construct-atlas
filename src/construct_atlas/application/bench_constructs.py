@@ -7,14 +7,20 @@ carried analysis with constructs is evidence for the pooled levels, whatever its
 """
 from __future__ import annotations
 
-from typing import Any, Iterable, Mapping, Optional
+from typing import Any, Iterable, Mapping, Optional, Sequence
 
 from ..domain.authors import OWN, author_rule
-from ..domain.benchmark import SPECIFIC, Predict, Truth, chain, release_source, score, specific
+from ..domain.benchmark import SPECIFIC, Predict, Truth, chain, half, release_source, score, specific
+from ..domain.claims import Credit, claims_level
 from ..domain.contrast_identity import ContrastIdentity
 from ..domain.pooling import Carried, Level, coarse_level, gated, identity_level, task_constructs
 from ..ports.catalogs import ContrastCatalog, TaskInventory
 from ..ports.stores import CorpusRepository, TableSink
+
+
+#: tiers made by the old claims pipeline: left out when a claims source is scored
+CLAIMS_TIERS = frozenset({"claims", "hierarchy_claims"})
+GRID_P, GRID_ARTICLES, GRID_TOP = (0.5, 0.7, 0.8, 0.9, 0.95), (1, 2, 3), (1, 2, 3, None)
 
 
 def _on_identity(level: Level) -> Predict:
@@ -33,18 +39,16 @@ class BenchConstructs:
 
     def run(self, corpus_name: str, identities: Iterable[Mapping[str, Any]], carried: Mapping[str, Mapping[str, Any]],
             tiers: Mapping[str, Mapping[str, Any]], assign: Mapping[str, Mapping[str, Any]],
-            reps: int = 1000) -> dict[str, Any]:
+            claims: Optional[Mapping[str, Sequence[Credit]]] = None, reps: int = 1000) -> dict[str, Any]:
+        """`claims`: each claims source's credits; its threshold, article count and number of constructs are tuned on
+        the tuning half, against truth not made by the old claims pipeline"""
         release = self.corpus.load(corpus_name)
         parents = release.parents
-        first: dict[str, Mapping[str, Any]] = {}
-        lines: dict[str, int] = {}
-        for r in identities:
-            first.setdefault(r["analysis"], r)
-            lines[r["analysis"]] = lines.get(r["analysis"], 0) + 1
         members: dict[tuple, list[Carried]] = {}
         truth: list[Truth] = []
         sources: dict[str, int] = {}
-        for aid, r in sorted(first.items()):
+        for r in sorted(identities, key=lambda r: r["analysis"]):
+            aid = r["analysis"]
             rule, _ = author_rule(r["kind"], r["direction"], bool(r["tasks"]))
             own = frozenset((carried.get(aid) or {}).get("constructs") or ())
             if rule != OWN or not own:
@@ -58,24 +62,43 @@ class BenchConstructs:
             sources[src] = sources.get(src, 0) + 1
             if specific(src):
                 truth.append(Truth(aid, r["paper"], own, src, fallback, key, self._family(r["tasks"]), r["kind"]))
-        levels = {
+        tune = [t for t in truth if half(t.paper) == "tune"]
+        no_claims = [t for t in truth if t.tier not in CLAIMS_TIERS]
+        levels: dict[str, Level] = {
             "identity pool": gated(identity_level(members), members, parents, unscored_passes=False),
+            "coarse": coarse_level(members),
         }
-        for rule in ("shared", "majority"):
-            coarse = coarse_level(members, parents, rule)
-            levels[f"coarse {rule}"] = coarse
-            levels[f"coarse {rule}, gated"] = gated(coarse, members, parents, unscored_passes=True)
+        levels["coarse, gated"] = gated(levels["coarse"], members, parents, unscored_passes=True)
+        tuned: dict[str, Any] = {}
+        for name, found in (claims or {}).items():
+            key_of = (lambda k: k[:3]) if found and len(found[0].key) == 3 else (lambda k: k)
+            grid = {(p, m, top): _on_identity(claims_level(found, p, m, top, key_of))
+                    for p in GRID_P for m in GRID_ARTICLES for top in GRID_TOP}
+            scores, _ = score([t for t in tune if t.tier not in CLAIMS_TIERS], grid, parents, reps=0, halves=("all",))
+            best = max(grid, key=lambda g: (scores["all"][g]["release"], -g[1], g[0]))
+            tuned[name] = {"p": best[0], "min articles": best[1], "top": best[2], "credits": len(found),
+                           "tune release by p, min articles, top": {str(g): round(scores["all"][g]["release"], 4)
+                                                                    for g in grid}}
+            levels[name] = claims_level(found, *best, key_of)
+            levels[f"{name}, gated"] = gated(levels[name], members, parents, unscored_passes=True)
         predictors: dict[str, Predict] = {"task": _task, **{k: _on_identity(v) for k, v in levels.items()}}
-        for rule in ("shared", "majority"):
-            predictors[f"identity pool > coarse {rule}, gated"] = chain(
-                predictors["identity pool"], predictors[f"coarse {rule}, gated"])
-        summary, per = score(truth, predictors, parents,
-                             {"tier": lambda t: t.tier, "family": lambda t: t.family, "frame": lambda t: str(t.frame)},
-                             reps)
-        self.sink.write_json("verdicts", per)
+        predictors["identity pool > coarse, gated"] = chain(predictors["identity pool"], predictors["coarse, gated"])
+        if claims:
+            # the order the tuning half supports: each level by its score where it predicts
+            where, _ = score([t for t in no_claims if half(t.paper) == "tune"],
+                             {k: predictors[k] for k in ("identity pool", "coarse, gated", *(f"{n}, gated" for n in claims))},
+                             parents, reps=0, halves=("all",))
+            order = sorted(where["all"], key=lambda k: -(where["all"][k]["where predicting"] or 0))
+            tuned["chain order"] = order
+            predictors["chain: " + " > ".join(order)] = chain(*(predictors[k] for k in order))
+        groups = {"tier": lambda t: t.tier, "family": lambda t: t.family, "frame": lambda t: str(t.frame)}
+        summary, per = score(truth, predictors, parents, groups, reps)
         out = {"truth": len(truth), "carried own-rule analyses by release source": dict(sorted(sources.items())),
                "specific tiers": sorted(SPECIFIC), "identities with carried evidence": len(members),
-               "analyses with several identity lines": sum(1 for v in lines.values() if v > 1), **summary}
+               "claims tuned": tuned, "all specific tiers": summary}
+        if claims:
+            out["without the claims tier"], _ = score(no_claims, predictors, parents, groups, reps)
+        self.sink.write_json("verdicts", per)
         self.sink.write_json("bench", out)
         return out
 

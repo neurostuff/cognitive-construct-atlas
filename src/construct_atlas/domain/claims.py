@@ -134,7 +134,10 @@ class RecordScope(Scope):
             elif p or n:
                 single.setdefault(key, Comparison(key, p[0] if p else max(sorted(pos), key=len),
                                                   n[0] if n else max(sorted(neg), key=len), "single"))
-        return list(pair.values())[:MAX_KEYS] if pair else list(single.values())[:MAX_KEYS]
+        chosen = pair or single
+        # a comparison and its reverse are one question to the stance model, which credits either direction
+        kept = [c for k, c in chosen.items() if reverse(k) not in chosen or list(chosen).index(k) < list(chosen).index(reverse(k))]
+        return kept[:MAX_KEYS]
 
 
 @dataclass

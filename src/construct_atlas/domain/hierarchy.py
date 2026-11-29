@@ -6,7 +6,6 @@ puts every analysis of the child into the parent's map, so edges are added with 
 from __future__ import annotations
 
 import collections
-from typing import Callable, Iterable, Optional
 
 from .corpus import is_concept
 
@@ -65,20 +64,3 @@ def remove_edge(parents: Parents, child: str, parent: str) -> bool:
         return True
     return False
 
-
-def lowest_common(parents: Parents, sets: Iterable[frozenset[str]], keep: Callable[[str], bool]) -> frozenset[str]:
-    """the lowest nodes (passing `keep`) that each set has as one of its constructs or above one of them"""
-    def up(nodes: Iterable[str]) -> set[str]:
-        seen, stack = set(), list(nodes)
-        while stack:
-            n = stack.pop()
-            if n not in seen:
-                seen.add(n)
-                stack.extend(parents.get(n, ()))
-        return {n for n in seen if keep(n)}
-    common: Optional[set[str]] = None
-    for s in sets:
-        common = up(s) if common is None else common & up(s)
-    if not common:
-        return frozenset()
-    return frozenset(c for c in common if not any(d != c and c in up([d]) for d in common))

@@ -121,3 +121,26 @@ def construct_terms(string_to_entries: Mapping[str, Sequence[str]], taxonomy: Ma
                 if node in nodes:
                     out.setdefault(k, set()).add(node)
     return {k: frozenset(v) for k, v in out.items()}
+
+
+def catalog_papers(catalog: str | Path) -> dict[str, str]:
+    """article -> its Neurostore paper (base study id), from the catalog's uploads (read-only); an imaging paper file's
+    `ns_<article>` too"""
+    db = sqlite3.connect(f"file:{catalog}?mode=ro", uri=True)
+    out = {a: p for a, p in db.execute(
+        "SELECT article_id, json_extract(summary, '$.base_study_id') FROM artifacts "
+        "WHERE stage = 'record_upload' AND status = 'ok' ORDER BY article_id DESC") if p}
+    db.close()
+    return out | {"ns_" + a: p for a, p in out.items()}
+
+
+def read_credits(items: str | Path, stance: str | Path, paper_of: Mapping[str, str]) -> list:
+    """the stance model's credits on a claims search's items (`claim-search` output, `ft_stance.py apply` output)"""
+    from ..domain.claims import credits, key_from_json
+    with open(stance) as f:
+        labels = json.load(f)
+    with open(items) as f:
+        rows = [json.loads(line) for line in f if line.strip()]
+    for r in rows:
+        r["key"] = key_from_json(r["key"])
+    return credits(rows, labels, paper_of)

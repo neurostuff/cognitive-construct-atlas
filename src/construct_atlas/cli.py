@@ -85,11 +85,18 @@ def _bench_constructs(a: argparse.Namespace) -> None:
     with open(a.identities) as f:
         identities = [json.loads(line) for line in f if line.strip()]
     hub_dir = Path(a.hub_dir)
+    claims = None
+    if a.claims:
+        from .adapters.claims import catalog_papers, read_credits
+        paper_of = catalog_papers(a.catalog)
+        claims = {name: read_credits(items, stance, paper_of) for name, items, stance in
+                  (c.split("=", 1)[:1] + c.split("=", 1)[1].split(":") for c in a.claims)}
     summary = BenchConstructs(JsonCorpusRepository(a.corpus_dir), LegacyHubCatalog(hub_dir / "hub.json", a.legacy_root),
                               JsonTaskInventory(a.inventory), DirectoryTableSink(a.out)).run(
-        a.corpus, identities, read_json(a.carried), read_json(a.tiers), read_json(hub_dir / "corpus_assign.json"), a.reps)
-    print(json.dumps({h: {k: v for k, v in summary[h].items() if not k.startswith("by ")} for h in ("tune", "held-out")},
-                     indent=1))
+        a.corpus, identities, read_json(a.carried), read_json(a.tiers), read_json(hub_dir / "corpus_assign.json"), claims,
+        a.reps)
+    table = summary.get("without the claims tier") or summary["all specific tiers"]
+    print(json.dumps({k: v["release"] for k, v in table["held-out"].items() if not k.startswith("by ")}, indent=1))
 
 
 def _terms(a: argparse.Namespace) -> dict:
@@ -185,6 +192,8 @@ def main(argv: list[str] | None = None) -> None:
     b.add_argument("--hub-dir", required=True, help="the release's hub (hub.json, corpus_assign.json)")
     b.add_argument("--legacy-root", required=True, help="the repository's legacy/ directory")
     b.add_argument("--inventory", required=True, help="task inventory JSON (task families)")
+    b.add_argument("--claims", nargs="*", default=[], help="claims sources as NAME=ITEMS.jsonl:STANCE.json")
+    b.add_argument("--catalog", help="the ns-pond catalog.sqlite (read-only), to leave a claim's paper out")
     b.add_argument("--reps", type=int, default=1000, help="bootstrap resamples of papers")
     b.add_argument("--out", required=True); b.set_defaults(func=_bench_constructs)
     t = sub.add_parser("claim-targets", help="the claims search's targets and per-stem dictionary, from the records")

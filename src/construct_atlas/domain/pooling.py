@@ -25,7 +25,7 @@ from dataclasses import dataclass
 from typing import Callable, Mapping, Optional, Sequence
 
 from .corpus import is_concept
-from .hierarchy import Parents, lowest_common, reaches
+from .hierarchy import Parents, reaches
 
 MIN_PAPERS = 2
 SCORE = {"exact": 1.0, "parent_or_child": 0.5, "different": 0.0}
@@ -150,31 +150,19 @@ def gated(level: Level, members: Mapping[tuple, Sequence[Carried]], parents: Par
     return predict
 
 
-def coarse_level(members: Mapping[tuple, Sequence[Carried]], parents: Parents, rule: str,
-                 min_papers: int = MIN_PAPERS) -> Level:
+def coarse_level(members: Mapping[tuple, Sequence[Carried]], min_papers: int = MIN_PAPERS) -> Level:
     """the identities with the same task and compared conditions, any held (pool keys are (task, positive, negative,
-    held)): with rule "shared", the constructs every held group's pool has, else their lowest common parents; with
-    "majority", the strict majority of all their papers"""
+    held)): the strict majority of all their papers, a paper voting for every construct its analyses there carry"""
     groups: dict[tuple, list[tuple]] = {}
     for k in members:
         groups.setdefault(k[:3], []).append(k)
     by_key = {k: votes(ms) for k, ms in members.items()}
 
     def predict(key: tuple, exclude: frozenset, held_out: bool = False) -> Optional[Constructs]:
-        pools, merged = [], {}
+        merged: dict[str, Constructs] = {}
         for k in groups.get(key[:3], ()):
-            others = {p: v for p, v in by_key[k].items() if p not in exclude}
-            for p, v in others.items():
-                merged[p] = merged.get(p, frozenset()) | v
-            if others and pool(others, 1):
-                pools.append(pool(others, 1))
-        if not merged:
-            return None
-        if len(merged) < (1 if held_out else min_papers):
-            return frozenset()
-        if rule == "majority":
-            return pool(merged, 1)
-        if not pools:
-            return frozenset()
-        return frozenset.intersection(*pools) or lowest_common(parents, pools, is_concept)
+            for p, v in by_key[k].items():
+                if p not in exclude:
+                    merged[p] = merged.get(p, frozenset()) | v
+        return pool(merged, 1 if held_out else min_papers) if merged else None
     return predict
