@@ -1,0 +1,56 @@
+"""Which analyses enter the atlas, and the export row each of their peaks becomes.
+
+An analysis's features are Neurostore's `analysis_features` columns (neurostore.ingest.analysis_features), whichever
+source computed them. The selection is the original task-networks export's (sql/export_contrasts.sql in
+neurostore-task-networks): healthy participants only, whole brain, BOLD, a contrast or simple effect, not a
+meta-analysis, at least one task label. Its peaks come from analyses reported as a significant effect; that filter is
+the peak source's.
+
+Health has two rules:
+- `healthy-only`: a healthy group and no patient group (the original export);
+- `unstated-is-healthy` (James, 2026-11-28: "if a group does not have any conditions, they should be considered
+  healthy"): also an analysis whose groups state no health at all (both columns null).
+"""
+from __future__ import annotations
+
+from typing import Any, Mapping, Optional, Sequence
+
+RULES = ("healthy-only", "unstated-is-healthy")
+
+#: the export's columns, in order (no header; the task-networks `build` command reads them by position)
+EXPORT_COLUMNS = ("analysis_id", "base_study_id", "task_ids", "task_family_ids", "effect_kind", "contrast_positive",
+                  "contrast_negative", "contrast_key_ids", "x", "y", "z", "space")
+
+#: the feature columns the selection and the export read
+FEATURE_COLUMNS = ("task_ids", "task_family_ids", "has_healthy", "has_patients", "spatial_scope", "measure_type",
+                   "effect_kind", "is_meta_analysis", "contrast_positive", "contrast_negative", "contrast_key_ids")
+
+
+def is_healthy(features: Mapping[str, Any], rule: str) -> bool:
+    if rule not in RULES:
+        raise ValueError(f"unknown health rule {rule!r}; one of {RULES}")
+    healthy, patients = features.get("has_healthy"), features.get("has_patients")
+    if healthy is True and patients is False:
+        return True
+    return rule == "unstated-is-healthy" and healthy is None and patients is None
+
+
+def selected(features: Mapping[str, Any], rule: str) -> bool:
+    return (is_healthy(features, rule)
+            and features.get("spatial_scope") == "whole_brain"
+            and features.get("measure_type") == "bold_response"
+            and features.get("effect_kind") in ("contrast", "simple_effect")
+            and not features.get("is_meta_analysis")
+            and bool(features.get("task_ids")))
+
+
+def _flat(text: Optional[str]) -> str:
+    """a side name on one TSV line"""
+    return (text or "").replace("\t", " ").replace("\n", " ").replace("\r", " ")
+
+
+def export_row(analysis_id: str, paper: str, features: Mapping[str, Any], peak: Sequence[str]) -> list[str]:
+    """one peak (x, y, z, space as the source wrote them) of a selected analysis, in EXPORT_COLUMNS order"""
+    return [analysis_id, paper, ",".join(features["task_ids"]), ",".join(features.get("task_family_ids") or []),
+            features["effect_kind"], _flat(features.get("contrast_positive")), _flat(features.get("contrast_negative")),
+            ",".join(features.get("contrast_key_ids") or []), *peak]

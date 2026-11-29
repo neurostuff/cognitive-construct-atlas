@@ -74,12 +74,22 @@ requirement. The identity is **`(task, compared, held)`**, read from the record'
 
 - **compared**: the condition atoms only the positive side's cells carry, and those only the negative side's carry.
   Cells resolve through their factor levels to conditions, and each condition has atoms on the v3 axes.
-- **held**: the condition atoms both sides carry, or the held cells carry, **leaving out the stimulus material**.
+- **held**: everything held fixed, **leaving out the stimulus material**. That is the condition atoms both sides
+  carry, those of the held cells (a factor level fixed for both sides, such as "phase = anticipation"), and those the
+  record states of the whole task. This is Neurostore's `contrast_held_facets` (#1978, James 2026-11-29). In MID,
+  Sternberg and delayed-match plain comparisons, it puts the trial phase in the identity for 50% of analyses, against
+  22% from the sides' atoms alone.
 - **material**: the stimulus atoms (`stimulus`, `modality`, `content`) both sides carry, plus the task's own
   (`condition context`). This is a separate attribute, not part of the identity. A user can pool across materials
   (the default) or split by them. The record also carries `Task.stimuli` (99% of tasks), `Task.stimulus_modality`
   (99%) and `Condition.stimulus_content` (68% of conditions), in the source's words.
-- **task**: the record's canonical task.
+- **task**: the record's canonical task, as its stem in the task inventory. Stroop colour-word and emotional
+  Stroop share the stem `stroop`, and the incentive-delay, oddball, picture-viewing and face-perception variants
+  likewise (8 stems hold 20 tasks). A variant shows in what it compares (valence vs congruency), so one stem with
+  its contrasts mapped out replaces separate variant tasks (James, 2026-11-29). The task labels split the variants
+  unreliably: 64 plain "colour-word Stroop" comparisons compare valence, and 74 "emotional Stroop" ones compare
+  congruency. On the judged pairs, stems keep the accuracy (0.86 of 28 merges, against 0.85 of 26 by task). The
+  incongruent > congruent pool grows from 123 to 142 papers.
 - **frame**: the record's contrast kind. It is not part of the identity. The atlas pools only plain comparisons
   (`condition_vs_condition`). The same comparison inside a group difference, a correlation or an interaction is
   found by it but not pooled with plain ones.
@@ -166,9 +176,17 @@ For identities with no carried evidence, cheapest first, each scored on carried 
 
 ### 6. Where the code goes
 
-In the package, behind the existing ports: `domain/contrast_identity.py` (identity granularities, the author rule),
-`application/carry_over.py` (tracing and per-analysis carry-over), `application/pool_constructs.py` (pooling with
-its gate). The claims fill stays in `legacy/contrast_hub/` behind a `ClaimSource` port until it is ported.
+In the package, behind the existing ports:
+- `domain/contrast_identity.py` (built 2026-11-29): the identity of §2 and the grouping into pools. It reads
+  Neurostore's feature columns (neurostuff/neurostore#1978): `task_ids`, `contrast_kind`, and the positive, negative
+  and held facets. On the catalog sample, with facets built as #1978 builds them, it reproduces the judged result
+  (0.85 of within-task plain merges right). It finds 23,552 poolable analyses in 2,746 identities with 2+ papers,
+  or 21,391 in 2,570 split by material.
+  - `material` is the held atoms on the material axes, including the task's own.
+  - It runs on the catalog once #1978 is in the export's Neurostore environment and the catalog's vocabularies are
+    migrated.
+- To build: the author rule (§3), `application/carry_over.py` (tracing and per-analysis carry-over), and
+  `application/pool_constructs.py` (pooling with its gate). The claims fill stays in `legacy/contrast_hub/` behind a `ClaimSource` port until it is ported.
 
 ## Upstream, outside the atlas
 
