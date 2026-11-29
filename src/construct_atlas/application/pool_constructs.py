@@ -17,7 +17,8 @@ from typing import Any, Iterable, Mapping
 
 from ..domain.authors import DEACTIVATION, OWN, TASK, author_rule
 from ..domain.contrast_identity import ContrastIdentity
-from ..domain.pooling import MIN_PAPERS, Carried, gate, own_source, pool, task_constructs, votes
+from ..domain.pooling import (MIN_PAPERS, Carried, coarse_level, gate, gated, own_source, pool, task_constructs,
+                              votes)
 from ..ports.stores import CorpusRepository, TableSink
 
 
@@ -35,6 +36,7 @@ class PoolConstructs:
         parents = self.corpus.load(corpus_name).parents
         records = list(identities)
         members: dict[str, list[Carried]] = collections.defaultdict(list)
+        by_identity: dict[tuple, list[Carried]] = collections.defaultdict(list)
         keyed: dict[str, ContrastIdentity] = {}
         for r in records:
             ident = ContrastIdentity.from_dict(r["identity"])
@@ -43,7 +45,10 @@ class PoolConstructs:
                 keyed[key] = ident
                 own = frozenset(carried.get(r["analysis"], {}).get("constructs", ()))
                 if own:
-                    members[key].append(Carried(r["analysis"], r["paper"], own, task_constructs(parents, r["tasks"])))
+                    m = Carried(r["analysis"], r["paper"], own, task_constructs(parents, r["tasks"]))
+                    members[key].append(m)
+                    by_identity[ident.key("pool")].append(m)
+        coarse = gated(coarse_level(by_identity), by_identity, parents, unscored_passes=True)
         pools: dict[str, dict[str, Any]] = {}
         admitted: dict[str, frozenset[str]] = {}
         for key, ms in sorted(members.items()):
@@ -71,9 +76,10 @@ class PoolConstructs:
                 constructs, source = task, TASK if task else "none"
             else:
                 ident = ContrastIdentity.from_dict(r["identity"])
-                shared = admitted.get(_pool_key(ident), frozenset()) if ident.poolable else frozenset()
+                levels = [("pool", admitted.get(_pool_key(ident), frozenset())),
+                          ("coarse", coarse(ident.key("pool"), frozenset()) or frozenset())] if ident.poolable else []
                 own = frozenset(carried.get(r["analysis"], {}).get("constructs", ()))
-                constructs, source = own_source(own, shared, task)
+                constructs, source = own_source(own, levels, task)
             out[r["analysis"]] = {"paper": r["paper"], "rule": rule, "reason": "", "constructs": sorted(constructs),
                                   "source": source}
             counts[f"{rule}: {source}"] += 1

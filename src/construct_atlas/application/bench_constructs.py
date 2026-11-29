@@ -7,6 +7,7 @@ carried analysis with constructs is evidence for the pooled levels, whatever its
 """
 from __future__ import annotations
 
+from dataclasses import replace
 from typing import Any, Iterable, Mapping, Optional, Sequence
 
 from ..domain.authors import OWN, author_rule
@@ -70,8 +71,15 @@ class BenchConstructs:
         }
         levels["coarse, gated"] = gated(levels["coarse"], members, parents, unscored_passes=True)
         tuned: dict[str, Any] = {}
+        variants: dict[str, tuple[Sequence[Credit], Any]] = {}
         for name, found in (claims or {}).items():
-            key_of = (lambda k: k[:3]) if found and len(found[0].key) == 3 else (lambda k: k)
+            if found and len(found[0].key) == 4:
+                variants[f"{name}, identity"] = (found, lambda k: k)
+            variants[f"{name}, compared"] = ([replace(c, key=c.key[:3]) for c in found], lambda k: k[:3])
+        if len(claims or {}) > 1:
+            variants["claims, compared"] = ([c for found, _ in (v for k, v in variants.items() if k.endswith(", compared"))
+                                             for c in found], lambda k: k[:3])
+        for name, (found, key_of) in variants.items():
             grid = {(p, m, top): _on_identity(claims_level(found, p, m, top, key_of))
                     for p in GRID_P for m in GRID_ARTICLES for top in GRID_TOP}
             scores, _ = score([t for t in tune if t.tier not in CLAIMS_TIERS], grid, parents, reps=0, halves=("all",))
@@ -86,7 +94,7 @@ class BenchConstructs:
         if claims:
             # the order the tuning half supports: each level by its score where it predicts
             where, _ = score([t for t in no_claims if half(t.paper) == "tune"],
-                             {k: predictors[k] for k in ("identity pool", "coarse, gated", *(f"{n}, gated" for n in claims))},
+                             {k: predictors[k] for k in ("identity pool", "coarse, gated", *(f"{n}, gated" for n in variants))},
                              parents, reps=0, halves=("all",))
             order = sorted(where["all"], key=lambda k: -(where["all"][k]["where predicting"] or 0))
             tuned["chain order"] = order

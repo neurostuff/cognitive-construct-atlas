@@ -106,9 +106,10 @@ def gate_with(members: Sequence[Carried], parents: Parents,
                 {k: dict(v) for k, v in counts.items()})
 
 
-def own_source(carried: Constructs, identity_pool: Constructs, task: Constructs) -> tuple[Constructs, str]:
-    """an analysis's constructs and where they came from: "carried", "pool", "task" or "none" """
-    for source, constructs in (("carried", carried), ("pool", identity_pool), ("task", task)):
+def own_source(carried: Constructs, levels: Sequence[tuple[str, Constructs]], task: Constructs) -> tuple[Constructs, str]:
+    """an analysis's constructs and where they came from: "carried", the first level that has some (in order), "task"
+    or "none" """
+    for source, constructs in (("carried", carried), *levels, ("task", task)):
         if constructs:
             return constructs, source
     return frozenset(), "none"

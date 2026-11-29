@@ -104,13 +104,13 @@ def test_claims_are_tuned_on_the_tuning_half_and_leave_the_papers_own_articles_o
     write(tmp_path)
     bench, verdicts = run(tmp_path, "--claims", f"record={tmp_path / 'items.jsonl'}:{tmp_path / 'stance.json'}",
                           "--catalog", str(tmp_path / "catalog.sqlite"))
-    tuned = bench["claims tuned"]["record"]
+    tuned = bench["claims tuned"]["record, identity"]
     # three credits of interference to K: art1 (paper p1) and art2 (p9) at 0.99, lit9 (no paper) at 0.6. Tuning truth:
     # a1 alone (p1), leaving art1 out: art2 alone at p >= 0.7, or with lit9 at 0.5, predicts interference exactly. The
     # best release is 1.0; among ties the fewest articles, then the highest p, then the first `top`.
     assert (tuned["p"], tuned["min articles"], tuned["top"], tuned["credits"]) == (0.95, 1, 1, 3)
     # a3 (p3): every article counts; interference against inhibition: different
-    assert verdicts["a3"]["record"] == "different"
+    assert verdicts["a3"]["record, identity"] == "different"
     # a4, the claims tier, is not scored where the claims sources are
-    assert bench["without the claims tier"]["all"]["record"]["truth"] == 3
-    assert bench["all specific tiers"]["all"]["record"]["truth"] == 4
+    assert bench["without the claims tier"]["all"]["record, identity"]["truth"] == 3
+    assert bench["all specific tiers"]["all"]["record, compared"]["truth"] == 4
