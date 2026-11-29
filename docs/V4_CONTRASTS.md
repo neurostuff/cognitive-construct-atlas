@@ -161,17 +161,61 @@ Gate before pooling is used: leave-one-paper-out on the carried analyses. For ea
 papers only and score agreement with its own constructs (exact, parent or child, different). Pool only where it beats
 the task fallback.
 
-### 5. Fill what pooling cannot reach
+### 5. Measured: which sources beat the task, and the fill
 
-For identities with no carried evidence, cheapest first, each scored on carried identities held out before use:
+Every source is scored on one benchmark before it is used (`construct-atlas bench-constructs`, `domain/benchmark.py`).
 
-1. **Claims** (no LLM): `condition_search.py` reads sentences naming the identity's conditions. Its targets come from
-   the record's condition names and atoms, not the hub lexicon. The fine-tuned DeBERTa stance classifier
-   (`contrast_hub/v7/stance_ft_model`; reads side text, construct and sentence, so no retrain) keeps the sentences
-   that credit a side, and `cond_pool.py` pools them across papers. 2026-11-12 precision on entries: 45% right, 62%
-   right or acceptable. Use it where articles agree, and only above the task fallback in the gate.
-2. **Claude attribution per identity**, not per analysis: one reading covers every analysis of the identity (James
-   approves the run).
+**Truth.** The carried analyses the author rule gives their own constructs, whose release constructs were read from
+the analysis rather than copied from its task. `release_source` replays the release's author rule
+(`contrast_construct_authors.py`) over its tiers (`contrast_hub/v7/constructs_dir/contrast_constructs_phase.json`,
+the file the release corpus was built from: its tiers match the corpus's concept authors). Of the 25,013 carried
+analyses, the 2026-11-29 export (records-v4b) has [[N_OWN]] under the own rule, by release source: [[SOURCES]]. The
+truth is the [[N_TRUTH]] whose source is `codex` (Codex's attribution of the hub entry), `paper` (Claude's reading of
+the analysis's paper), `paper_phase`, `claims`, `atlas` or a hierarchy tier; `task` (a task-vs-rest contrast took its
+task's constructs) is not truth, since it only rewards copying the task.
+
+`codex` and `claims` truth was made per hub entry, so analyses of one entry in different papers share it: a pool
+across papers reproduces it more easily than truth read per analysis. The tables below also give `paper` alone.
+
+**Protocol.** Each source predicts an analysis's constructs from evidence that leaves out its own paper, or abstains.
+Verdicts as the gate's: exact 1, parent or child 0.5, different 0. Per source: coverage (share predicted), the mean
+score where it predicts, and the release score, the mean over all truth with an abstention scored as the task's
+constructs (what the release gets; 0 where the task has none). 95% intervals resample papers (1,000 draws). Papers
+split in halves by the first byte of sha256(paper id); every threshold below is chosen on the tuning half and reported
+on the held-out half. A claims source is scored without the `claims` tier, which the old claims pipeline made.
+
+[[TABLES]]
+
+**The levels.**
+- *Identity pool* (§4): the strict majority of the identity's carried papers, 2+ papers, gated.
+- *Coarse*: the identities with the same task and compared conditions, any held; the strict majority of all their
+  papers, 2+ papers, gated per identity, used where its identity has no carried analysis outside the analysis's paper
+  (so it can fill identities nothing carried). On the tuning half the strict majority beat a plurality ([[PLURALITY]])
+  and the plan's "constructs every held group shares, else their lowest common parent" ([[SHARED]]); 2 papers beat 3
+  and 4 ([[MINPAPERS]]).
+- *Claims, record-grounded*: `claim-targets` reads each imaging paper's record: every plain comparison's identity and
+  the names Neurostore's features give each side (`contrast_positive`, `contrast_negative`). `claim-search` reads every
+  sentence of the paper's main sections naming a condition and a construct term outside it (`domain/claims.py`: the
+  one-word rules, the anaphor, the other-task guard and the blocked words of `condition_search.py`; a construct term
+  that is one of the paper's own condition names is blocked). A sentence naming both sides names that identity; naming
+  one side names every identity with it. The stance model (`contrast_hub/v7/stance_ft_model`, applied with
+  `legacy/contrast_hub/ft_stance.py apply`; it reproduces its 2026-11-12 labels on the 120 hand-sample pairs) credits
+  the construct to the comparison (A) or its reverse (B). [[RECORD_COUNTS]]
+- *Claims, literature*: a per-stem dictionary from the records (a condition name is kept for a stem when one atom set
+  has more than half its uses, in 2+ papers; atoms stated of the whole task left out): [[DICT]]. A sentence of a
+  literature paper naming two of its target task's conditions gives the atoms only one of them has, a `(stem, compared)`
+  key. [[LIT_COUNTS]]
+- Claims pool per key: a construct credited at p >= P in >= MIN articles, one more when all its credits are to the
+  reversed comparison, the TOP most credited; a claim's paper is left out with the analysis's. Each claims source is
+  scored per identity and per `(stem, compared)`; P, MIN and TOP are tuned on the tuning half ([[CLAIM_PARAMS]]).
+
+**Wired into `pool-constructs`** ([[WIRED]]): an analysis takes its own carried constructs, else its identity's pool,
+else [[CHAIN]], else its task's, and `analysis_constructs.json` records which (`source`). On the full export, with the
+release corpus's task constructs: [[POOL_COUNTS]].
+
+**Not done.** Claude attribution per identity (one reading covers every analysis of the identity) needs James's
+approval of the run. The claims search reads the 9,591 imaging papers in `pilot-results/imaging_papers/` (5,521 have a
+record with plain comparisons); the export's other papers' texts are in the ns-pond corpus.
 
 ### 6. Where the code goes
 
@@ -184,7 +228,7 @@ In the package, behind the existing ports:
   - `material` is the held atoms on the material axes, including the task's own.
   - It runs on the catalog once #1978 is in the export's Neurostore environment and the catalog's vocabularies are
     migrated.
-- Built 2026-11-29: the author rule (`domain/authors.py`), `application/carry_over.py` and `application/pool_constructs.py` (pooling with its gate). The claims fill stays in `legacy/contrast_hub/` behind a `ClaimSource` port until it is ported.
+- Built 2026-11-29: the author rule (`domain/authors.py`), `application/carry_over.py` and `application/pool_constructs.py` (pooling with its gate, the coarse level); the benchmark (`domain/benchmark.py`, `application/bench_constructs.py`) and the claims search (`domain/claims.py`, `application/claim_search.py`, `adapters/claims.py`).
 
 ## Upstream, outside the atlas
 

@@ -73,8 +73,10 @@ def _pool_constructs(a: argparse.Namespace) -> None:
     from .application.pool_constructs import PoolConstructs
     with open(a.identities) as f:
         identities = [json.loads(line) for line in f if line.strip()]
+    from .adapters.claims import read_credits
+    items, stance = a.claims.split(":")
     summary = PoolConstructs(JsonCorpusRepository(a.corpus_dir), DirectoryTableSink(a.out)).run(
-        a.corpus, identities, read_json(a.carried))
+        a.corpus, identities, read_json(a.carried), read_credits(items, stance, {}))
     Path(a.out, "pool_constructs.summary.json").write_text(json.dumps(summary, indent=1))
     print(json.dumps(summary, indent=1))
 
@@ -182,7 +184,9 @@ def main(argv: list[str] | None = None) -> None:
     q = sub.add_parser("pool-constructs", help="constructs per exported analysis: carried, pooled by identity (gated), task")
     q.add_argument("--corpus-dir", default="."); q.add_argument("--corpus", required=True, help="corpus with the task constructs")
     q.add_argument("--identities", required=True, help="export-contrasts' OUT.identities.jsonl")
-    q.add_argument("--carried", required=True, help="carry-over's carried.json"); q.add_argument("--out", required=True)
+    q.add_argument("--carried", required=True, help="carry-over's carried.json")
+    q.add_argument("--claims", required=True, help="the literature claims: claim-search ITEMS.jsonl:STANCE.json (ft_stance.py apply)")
+    q.add_argument("--out", required=True)
     q.set_defaults(func=_pool_constructs)
     b = sub.add_parser("bench-constructs", help="score the construct sources on the carried analyses, leaving each paper out")
     b.add_argument("--corpus-dir", default="."); b.add_argument("--corpus", required=True, help="the release corpus (corpus_w_B.json)")

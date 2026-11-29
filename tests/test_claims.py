@@ -37,7 +37,7 @@ def test_one_word_names_need_a_condition_noun_or_their_partner():
 
 def test_a_sentence_naming_both_sides_names_that_identity_only():
     s = record_scope()
-    items, n = scan("ns_art", units("Incongruent relative to congruent trials recruited cognitive control."),
+    items, _ = scan("ns_art", units("Incongruent relative to congruent trials recruited cognitive control."),
                     {"stroop": s}, OTHERS, TERMS, TFIRST)
     assert [(it["key"], it["kind"], it["A"], it["B"], it["constructs"]) for it in items] == [
         (KEY, "pair", "incongruent", "congruent", ["cognitive control"])]

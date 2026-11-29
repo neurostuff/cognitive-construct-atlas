@@ -41,13 +41,26 @@ CARRIED.update({"d1": {"constructs": ["c:memory"]}, "e1": {"constructs": ["c:mem
                 "b3": {"constructs": ["c:inhibition"]}})
 
 
+# literature claims about flanker q:y > q:z: memory at p 0.9 counts, conflict at p 0.4 does not (p >= 0.5); one about
+# Stroop inc > con, which the pool and the coarse level come before
+ITEMS = [{"id": f"i{n}", "article": f"lit{n}", "key": key, "constructs": [term], "construct_ids": {term: [node]}}
+         for n, (key, term, node) in enumerate((
+             ([["flanker"], ["q:y"], ["q:z"]], "memory", "c:memory"), ([["flanker"], ["q:y"], ["q:z"]], "conflict", "c:conflict"),
+             ([["stroop"], ["congruency:incongruent"], ["congruency:congruent"]], "memory", "c:memory")))]
+STANCE = {"i0": {"memory": {"label": "A", "p": 0.9}}, "i1": {"conflict": {"label": "A", "p": 0.4}},
+          "i2": {"memory": {"label": "A", "p": 0.9}}}
+
+
 def test_pool_constructs_command(tmp_path):
     (tmp_path / "corpus.json").write_text(json.dumps(CORPUS))
+    (tmp_path / "items.jsonl").write_text("".join(json.dumps(r) + "\n" for r in ITEMS))
+    (tmp_path / "stance.json").write_text(json.dumps(STANCE))
     (tmp_path / "ids.jsonl").write_text("".join(json.dumps(r) + "\n" for r in RECORDS))
     (tmp_path / "carried.json").write_text(json.dumps(CARRIED))
     out = tmp_path / "out"
     main(["pool-constructs", "--corpus-dir", str(tmp_path), "--corpus", "corpus.json", "--identities", str(tmp_path / "ids.jsonl"),
-          "--carried", str(tmp_path / "carried.json"), "--out", str(out)])
+          "--carried", str(tmp_path / "carried.json"), "--claims", f"{tmp_path / 'items.jsonl'}:{tmp_path / 'stance.json'}",
+          "--out", str(out)])
     got = json.loads((out / "analysis_constructs.json").read_text())
     view = {a: (v["rule"], v["source"] if v["rule"] else v["reason"], v["constructs"]) for a, v in got.items()}
     assert view == {
@@ -65,7 +78,7 @@ def test_pool_constructs_command(tmp_path):
         "d2": ("deactivation", "deactivation", []),
         "d3": (None, "direction not stated", []),
         "e1": ("own", "carried", ["c:memory"]),      # one paper only: carried, no pool
-        "e2": ("own", "task", ["c:inhibition"]),     # nothing carried, no pool: the task's
+        "e2": ("own", "claims", ["c:memory"]),       # nothing carried, no pool or coarse level: the literature's claim
     }
     pools = json.loads((out / "pools.json").read_text())
     by_task = {tuple(p["identity"]["task"]): p for p in pools.values()}
