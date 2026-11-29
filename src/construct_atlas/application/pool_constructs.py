@@ -6,7 +6,8 @@ Analyses are the export's identity records. The author rule (`domain/authors.py`
 - for the rest, the most specific source (`domain/pooling.py`): its own carried constructs, its identity's pool, its
   task's constructs.
 Pools are built only for plain comparisons, over papers the release carried, and used only where the gate passes.
-Analyses the rule leaves out are listed with the reason.
+Analyses the rule leaves out are listed with the reason. A carried analysis whose contrast was not exported under its
+id (not exported, or split into several contrasts) is counted.
 """
 from __future__ import annotations
 
@@ -78,5 +79,7 @@ class PoolConstructs:
             counts[f"{rule}: {source}"] += 1
         self.sink.write_json("analysis_constructs", out)
         self.sink.write_json("pools", pools)
+        counts["carried constructs not applied: no exported contrast under the id"] = len(
+            set(carried) - {r["analysis"] for r in records})
         return {"analyses": len(records), "counts": dict(counts), "identities with 2+ papers": len(pools),
                 "pools used": len(admitted)}

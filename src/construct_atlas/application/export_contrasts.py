@@ -1,10 +1,13 @@
-"""Use case: the atlas's contrast export (one row per peak of a selected analysis) and each exported analysis's
-contrast identity.
+"""Use case: the atlas's contrast export (one row per peak of a selected contrast) and each exported contrast's
+identity.
 
 Every analysis with peaks in a paper's current study is read. Its features come from the FeatureSource's record for
 the paper, which is what Neurostore will hold once the records are uploaded (docs/REBUILD.md, step 1): an analysis the
-record does not name, directly or through the upload's revision maps, is left out, as is a paper with no record. Its
-outcome is Neurostore's, or the record's for a result analysis Neurostore holds none for.
+record does not name is left out, as is a paper with no record. Its outcome is Neurostore's, or the record's for a
+result analysis Neurostore holds none for.
+
+An analysis whose coordinate sets belong to several record analyses is several contrasts with the same peaks, each
+exported under the document id `<analysis id>#<record analysis id>`; an analysis with one record analysis keeps its id.
 """
 from __future__ import annotations
 
@@ -12,7 +15,7 @@ import collections
 from typing import Any, Callable, Mapping, Optional
 
 from ..domain.contrast_identity import identity
-from ..domain.selection import FEATURE_COLUMNS, export_row, selected, significant
+from ..domain.selection import export_row, selected, significant
 from ..ports.services import FeatureSource, PeakSource, RecordSink, RowSink
 
 class ExportContrasts:
@@ -26,7 +29,6 @@ class ExportContrasts:
         peaks = collections.Counter()
         analyses, kept_papers = set(), set()
         by_selection = collections.Counter()
-        via_revisions: set[str] = set()
         outcome_from_record: set[str] = set()
         for paper, found in self.peaks.papers():
             fresh = self.features.for_paper(paper, found)
@@ -38,39 +40,41 @@ class ExportContrasts:
                 if a.key not in fresh:
                     peaks["left out: the record does not name the analysis"] += len(a.peaks)
                     continue
-                f = fresh[a.key]
-                if not significant(a.outcome, a.role, f.get("record_outcome")):
-                    by_selection["not a significant effect"] += len(a.peaks)
+                described = fresh[a.key]
+                if not described:
+                    peaks["left out: features not computable"] += len(a.peaks)
                     continue
-                if not selected(f, rule):
-                    by_selection["not selected"] += len(a.peaks)
-                    continue
-                if f.get("matched") == "revision map":
-                    via_revisions.add(a.analysis_id)
-                if not a.outcome and f.get("record_outcome"):
-                    outcome_from_record.add(a.analysis_id)
-                if self.identities is not None:
-                    self._write_identity(a.analysis_id, paper, f)
-                f = {c: f.get(c) for c in FEATURE_COLUMNS}
-                for p in a.peaks:
-                    self.sink.write(export_row(a.analysis_id, paper, f, p))
-                peaks["exported"] += len(a.peaks)
-                analyses.add(a.analysis_id)
-                kept_papers.add(paper)
+                for record_analysis, f in described.items():
+                    doc = a.analysis_id if len(described) == 1 else f"{a.analysis_id}#{record_analysis}"
+                    if not significant(a.outcome, a.role, f.get("record_outcome")):
+                        by_selection["not a significant effect"] += len(a.peaks)
+                        continue
+                    if not selected(f, rule):
+                        by_selection["not selected"] += len(a.peaks)
+                        continue
+                    if not a.outcome and f.get("record_outcome"):
+                        outcome_from_record.add(doc)
+                    if self.identities is not None:
+                        self._write_identity(doc, a.analysis_id, record_analysis, paper, f)
+                    for p in a.peaks:
+                        self.sink.write(export_row(doc, paper, f, p))
+                    peaks["exported"] += len(a.peaks)
+                    analyses.add(doc)
+                    kept_papers.add(paper)
         return {
             "rule": rule,
             "papers": dict(papers),
             "peaks": dict(peaks),
             "peaks left out by the selection": dict(by_selection),
             "contrasts": len(analyses),
-            "contrasts matched through a revision map": len(via_revisions & analyses),
-            "contrasts whose outcome is the record's": len(outcome_from_record & analyses),
+            "contrasts whose outcome is the record's": len(outcome_from_record),
             "papers exported": len(kept_papers),
         }
 
-    def _write_identity(self, analysis_id: str, paper: str, features: Mapping[str, Any]) -> None:
+    def _write_identity(self, doc: str, analysis_id: str, record_analysis: str, paper: str,
+                        features: Mapping[str, Any]) -> None:
         ident = identity(features, self.stem_of)
         self.identities.write({
-            "analysis": analysis_id, "paper": paper, "tasks": sorted(features["task_ids"]),
+            "analysis": doc, "neurostore_analysis": analysis_id, "record_analysis": record_analysis, "paper": paper, "tasks": sorted(features["task_ids"]),
             "kind": features.get("contrast_kind"), "direction": features.get("contrast_direction"),
             "identity": ident.to_dict(), "poolable": ident.poolable, "material": sorted(ident.material)})

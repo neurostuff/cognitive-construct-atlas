@@ -37,7 +37,16 @@ construct-atlas export-contrasts --peaks peaks.tsv --catalog /data/alejandro/pro
 - **Records:** by default the catalog's current `normalize` records. `--records DIR` reads the migration's records instead
   (`DIR/index.jsonl`, one line per article with its `blob`, and `DIR/blobs/xx/<blob>.json.gz`; an article with a null
   blob has no record). The catalog is still read, for the paper-to-article links and the revision maps.
-- **Identities file:** one JSON line per exported analysis: `analysis`, `paper`, `tasks`, `kind`, `direction`,
+- **Contrasts:** an analysis whose coordinate sets belong to several record analyses is several contrasts with the same
+  peaks (5.5% of analyses): each is exported under the document id `<analysis id>#<record analysis id>`; an analysis
+  with one keeps its id. The selection takes the record's `contrast_kind` `condition_vs_condition`,
+  `condition_vs_baseline` and `main_effect` (Neurostore's `effect_kind` is gone at #1978); the export's effect column
+  says `simple_effect` for `main_effect`, `contrast` for the others.
+- **Revisions:** Neurostore's `record_features` follows the uploaded parse's revision verdicts. They are read from the
+  catalog's `upload` artifacts (the blob is the uploaded coordinate parse, with `revision_of` and
+  `verdicts: [{key, verdict, replaced_by}]`) for the chain from the parse the record read to the current one. The blob
+  holds only the last step: the two papers with an earlier step are listed in the summary.
+- **Identities file:** one JSON line per exported analysis: `analysis` (the document id), `neurostore_analysis`, `record_analysis`, `paper`, `tasks`, `kind`, `direction`,
   `identity` (`task` as inventory stems, `positive`, `negative`, `held`, `material`, `frame`), `poolable`, `material`.
   It reads Neurostore's #1978 columns (`task_ids`, `contrast_kind`, `contrast_positive_facets`,
   `contrast_negative_facets`, `contrast_held_facets`) and `contrast_direction` (study_schema's values: `task>baseline`, `baseline>task`, `patients>controls`, `controls>patients`, `positive`, `negative`, `none`); with a Neurostore that lacks them (the
@@ -61,7 +70,7 @@ construct-atlas export-contrasts --peaks peaks.tsv --catalog /data/alejandro/pro
     construct-atlas check-features --records feature_parity.jsonl
     ```
   - Read the summary: papers with a record, peaks left out and why (no record for the paper; the record does not name
-    the analysis; not a significant effect; not selected), analyses matched through a revision map or with the
+    the analysis; not a significant effect; not selected), contrasts with the
     record's outcome.
   - Against the previous release: step 4's carry-over counts, and why the rest do not reach the export
     (`why_lost.py`, `why_succ.py` in the 2026-11-28 work directory). A loss that is not explained by the new labels is

@@ -8,9 +8,21 @@ from __future__ import annotations
 
 from collections import defaultdict
 from dataclasses import dataclass
-from typing import Callable, Mapping, Sequence
+from typing import Callable, Collection, Mapping, Sequence
 
-from .record_keys import translate
+
+def translate(keys: Collection[str], steps: Sequence[Mapping]) -> dict[str, set[str]]:
+    """each key and the keys it reaches through the upload's revision steps (`{"map": {old key: [new keys]}}`, oldest
+    first)"""
+    out = {}
+    for k in keys:
+        current = {k}
+        for step in steps:
+            moved = step.get("map") or {}
+            current = {n for c in current for n in moved.get(c, [c])}
+        out[k] = current
+    return out
+
 
 Peaks = tuple[tuple[int, int, int], ...]
 

@@ -67,11 +67,13 @@ class PeakSource(Protocol):
 
 class FeatureSource(Protocol):
     """Analysis features computed from a paper's current extraction record, by Neurostore's own `record_features`
-    (adapters: the ns-pond catalog's normalize records; a directory of migrated records). Keyed by the analysis's key.
-    Besides the feature columns each carries `record_outcome` (the record's outcome for the analysis) and `matched`
-    ("direct" or "revision map"). None when the source has no record for the paper."""
+    (adapters: the ns-pond catalog's normalize records; the migration's records directory). `{analysis key: {record
+    analysis id: features}}`: an analysis has one entry for each record analysis its coordinate sets belong to. Besides
+    the feature columns each carries `record_outcome` (the record's outcome for that record analysis). None when the
+    source has no record for the paper. An analysis whose features cannot be computed maps to {}."""
 
-    def for_paper(self, paper: str, analyses: Sequence[SourceAnalysis]) -> Optional[Mapping[str, Mapping[str, Any]]]: ...
+    def for_paper(self, paper: str,
+                  analyses: Sequence[SourceAnalysis]) -> Optional[Mapping[str, Mapping[str, Mapping[str, Any]]]]: ...
 
 
 class RowSink(Protocol):
@@ -87,7 +89,11 @@ class RecordSink(Protocol):
 
 
 class RevisionSource(Protocol):
-    """The upload's revision steps for a paper's records, oldest first: each is {"map": {old key: [new keys]}}
-    (adapter: the ns-pond catalog's upload artifacts)."""
+    """The upload's revisions of a paper's coordinate parse (adapter: the ns-pond catalog's upload artifacts)."""
 
-    def steps(self, paper: str) -> Sequence[Mapping[str, Any]]: ...
+    def steps(self, paper: str) -> Sequence[Mapping[str, Any]]:
+        """the revision steps, oldest first: each is {"map": {old key: [new keys]}, ...}"""
+
+    def verdicts(self, paper: str) -> Sequence[Mapping[str, Any]]:
+        """the revisions since the parse the paper's record read, oldest first, as Neurostore's `record_features`
+        takes them: each is {"verdicts": [{"key", "verdict", "replaced_by"}, ...], ...}"""

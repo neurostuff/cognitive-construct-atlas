@@ -53,6 +53,7 @@ def _export_contrasts(a: argparse.Namespace) -> None:
     inventory = JsonTaskInventory(a.inventory)
     with TsvRows(a.out) as sink, JsonLines(a.out + ".identities.jsonl") as identities:
         summary = ExportContrasts(PeakExportFile(a.peaks), features, sink, identities, inventory.stem).run(a.rule)
+    summary["papers whose earlier revision verdicts are not in the catalog"] = revisions.incomplete
     Path(a.out + ".summary.json").write_text(json.dumps(summary, indent=1))
     print(json.dumps(summary, indent=1))
 

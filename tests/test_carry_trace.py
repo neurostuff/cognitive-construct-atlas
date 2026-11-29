@@ -1,5 +1,5 @@
 """Tracing release analyses to current analyses, each step on its own hand-written case."""
-from construct_atlas.domain.carry_trace import Analysis, Successor, rounded, trace
+from construct_atlas.domain.carry_trace import Analysis, Successor, rounded, trace, translate
 
 P1 = rounded([(10.2, 20.4, 30.6), (-5, 0, 7.4)])
 P2 = rounded([(1, 2, 3)])
@@ -35,3 +35,8 @@ def test_ambiguous_and_missing_successors():
 def test_a_key_shared_by_two_current_analyses_is_not_a_match():
     current = [Analysis("c1", "p", "dup", P1), Analysis("c2", "p", "dup", P2)]
     assert trace([Analysis("o1", "p", "dup", ())], current, steps_of) == {"o1": Successor(None, "no successor")}
+
+
+def test_translate_applies_the_steps_in_order_and_leaves_unnamed_keys():
+    steps = [{"map": {"k1": ["k2"]}}, {"map": {"k2": ["k3", "k4"], "z1": ["z2"]}}, {}]
+    assert translate(["k1", "k9", "z1"], steps) == {"k1": {"k3", "k4"}, "k9": {"k9"}, "z1": {"z2"}}

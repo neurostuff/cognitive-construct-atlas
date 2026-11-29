@@ -5,7 +5,7 @@ from construct_atlas.application.export_contrasts import ExportContrasts
 from construct_atlas.domain.selection import is_healthy, selected
 from construct_atlas.ports.services import SourceAnalysis
 
-BOLD = {"spatial_scope": "whole_brain", "measure_type": "bold_response", "effect_kind": "contrast",
+BOLD = {"spatial_scope": "whole_brain", "measure_type": "bold_response", "contrast_kind": "condition_vs_condition",
         "is_meta_analysis": False, "task_ids": ["hedtsk_stroop"], "task_family_ids": ["conflict"],
         "contrast_positive": "incongruent", "contrast_negative": "congruent", "contrast_key_ids": None}
 
@@ -34,7 +34,7 @@ def test_unknown_rule_is_refused():
 
 
 @pytest.mark.parametrize("change", [
-    {"spatial_scope": "roi"}, {"measure_type": "connectivity_strength"}, {"effect_kind": "correlation"},
+    {"spatial_scope": "roi"}, {"measure_type": "connectivity_strength"}, {"contrast_kind": "correlation"},
     {"is_meta_analysis": True}, {"task_ids": None}, {"task_ids": []},
 ])
 def test_each_filter_drops(change):
@@ -43,7 +43,7 @@ def test_each_filter_drops(change):
 
 
 def test_simple_effect_and_unknown_meta_are_kept():
-    assert selected(f(effect_kind="simple_effect", is_meta_analysis=None), "healthy-only")
+    assert selected(f(contrast_kind="main_effect", is_meta_analysis=None), "healthy-only")
 
 
 class Peaks:
@@ -76,8 +76,8 @@ def test_export_takes_the_records_features_and_leaves_out_what_the_record_does_n
                 SourceAnalysis("a3", "k3", peaks=[("0", "0", "0", "MNI")])]),        # patients in the record
         ("p2", [SourceAnalysis("a4", "k4", peaks=[("1", "1", "1", "MNI")])]),         # no record for the paper
     ]
-    fresh = {"p1": {"k1": f(task_ids=["hedtsk_stroop", "hedtsk_color"], contrast_positive="a\tb"),
-                    "k3": f(has_patients=True, task_ids=["hedtsk_flanker"])}}
+    fresh = {"p1": {"k1": {"r1": f(task_ids=["hedtsk_stroop", "hedtsk_color"], contrast_positive="a\tb")},
+                    "k3": {"r3": f(has_patients=True, task_ids=["hedtsk_flanker"])}}}
     rows = Rows()
     summary = ExportContrasts(Peaks(papers), Features(fresh), rows).run("unstated-is-healthy")
     assert rows == [
@@ -94,7 +94,7 @@ def test_export_takes_the_records_features_and_leaves_out_what_the_record_does_n
 def test_old_rule_drops_the_unstated_paper():
     papers = [("p2", [SourceAnalysis("a4", "k4", peaks=[("1", "1", "1", "MNI")])])]
     rows = Rows()
-    ExportContrasts(Peaks(papers), Features({"p2": {"k4": f(has_healthy=None, has_patients=None)}}), rows).run("healthy-only")
+    ExportContrasts(Peaks(papers), Features({"p2": {"k4": {"r4": f(has_healthy=None, has_patients=None)}}}), rows).run("healthy-only")
     assert rows == []
 
 
@@ -107,3 +107,9 @@ def test_feature_check_reports_each_differing_column():
     off = check_features(papers, lambda record, analyses: {"k1": f(task_ids=["a", "b"], has_patients=True)})
     assert not off["identical"]
     assert off["differences"] == {"has_patients": 1} and off["analyses not computed"] == 1
+
+
+def test_export_column_names_the_older_effect_kind_of_each_taken_kind():
+    from construct_atlas.domain.selection import export_row
+    assert export_row("a", "p", f(contrast_kind="main_effect"), ("1", "2", "3", "MNI"))[4] == "simple_effect"
+    assert export_row("a", "p", f(contrast_kind="condition_vs_baseline"), ("1", "2", "3", "MNI"))[4] == "contrast"

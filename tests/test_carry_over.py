@@ -20,9 +20,9 @@ PEAKS = ("o1\tp1\tk1\t\t\tsignificant_effect\tresult\t1\t2\t3\tMNI\n"
 
 def catalog(path):
     db = sqlite3.connect(path)
-    db.execute("CREATE TABLE artifacts (article_id, stage, status, summary)")
-    db.execute("INSERT INTO artifacts VALUES ('art1', 'record_upload', 'ok', ?)", (json.dumps({"base_study_id": "p1"}),))
-    db.execute("INSERT INTO artifacts VALUES ('art1', 'upload', 'ok', ?)", (json.dumps({"revisions": [{"map": {"old": ["new"]}}]}),))
+    db.execute("CREATE TABLE artifacts (article_id, stage, status, summary, blob)")
+    db.execute("INSERT INTO artifacts VALUES ('art1', 'record_upload', 'ok', ?, NULL)", (json.dumps({"base_study_id": "p1"}),))
+    db.execute("INSERT INTO artifacts VALUES ('art1', 'upload', 'ok', ?, NULL)", (json.dumps({"revisions": [{"map": {"old": ["new"]}}]}),))
     db.commit(); db.close()
 
 

@@ -3,8 +3,8 @@
 - `PeakExportFile`: every analysis with peaks in each paper's current study, as sql/peaks.sql writes them (one row per
   peak, 11 tab-separated columns, no header), grouped by paper in file order.
 - `CatalogFeatures`, `RecordDirectory`: the features of a paper's analyses from its current record, computed by
-  Neurostore's own `record_features` and matched to analyses as `sync_analysis_features` matches them, then through the
-  upload's revision maps (`domain/record_keys.py`). The catalog's records are the ns-pond catalog's current `normalize`
+  Neurostore's own `record_features` and matched to analyses as `sync_analysis_features` matches them, through the
+  uploaded revisions' verdicts (an inverse half whose original's contrast key Neurostore cannot reverse has no features). The catalog's records are the ns-pond catalog's current `normalize`
   records; the directory's are the migration's records (`index.jsonl` and `blobs/`). Both need an environment with the Neurostore backend installed (docs/REBUILD.md).
 - `CatalogRevisions`: the upload's revision steps per paper, from the catalog (opened read-only).
 - `AnalysisKeysFile`: the record keys of the previous release's analyses (sql/analysis_keys.sql).
@@ -19,7 +19,6 @@ import sqlite3
 from pathlib import Path
 from typing import Any, Iterator, Mapping, Optional, Sequence
 
-from ..domain.record_keys import match, reached_through
 from ..domain.selection import FEATURE_COLUMNS, IDENTITY_COLUMNS
 from ..ports.services import RevisionSource, SourceAnalysis
 
@@ -61,17 +60,45 @@ def _open(catalog: str | Path) -> sqlite3.Connection:
 
 
 class CatalogRevisions:
+    """The upload's revisions of each paper, from the catalog (opened read-only; one `upload` artifact per article).
+
+    - `steps`: the summary's revision steps, `{revision_of, parse_id, map: {old key: [new keys]}, ...}`, oldest first.
+    - `verdicts`: the revisions since the parse the paper's record read, in the shape Neurostore's `record_features`
+      takes (`[{"revision_of", "parse_id", "verdicts": [{"key", "verdict", "replaced_by", ...}]}]`, oldest first). The
+      uploaded coordinate parse, which the artifact's blob keeps, carries its revision's verdicts. Empty when the
+      record read the current parse, or a parse the revisions do not lead from (Neurostore reads that as a re-parse).
+      The blob holds only the last step's verdicts: a paper whose chain has an earlier step is listed in `incomplete`.
+    """
+
     def __init__(self, catalog: str | Path):
+        self.blobs = Path(catalog).parent / "blobs"
         db = _open(catalog)
-        article = _articles(db)
-        by_article = {a: json.loads(s or "[]") for a, s in db.execute(
-            "SELECT article_id, json_extract(summary, '$.revisions') FROM artifacts "
-            "WHERE stage = 'upload' AND status = 'ok'")}
+        self.article = _articles(db)
+        self.record_parse = {a: json.loads(s or "{}").get("parse_id") for a, s in db.execute(
+            "SELECT article_id, summary FROM artifacts WHERE stage = 'record_upload' AND status = 'ok'")}
+        self.upload = {a: (json.loads(s or "{}"), blob) for a, s, blob in db.execute(
+            "SELECT article_id, summary, blob FROM artifacts WHERE stage = 'upload' AND status = 'ok'")}
         db.close()
-        self._steps = {paper: by_article.get(a, []) for paper, a in article.items()}
+        self.incomplete: list[str] = []
 
     def steps(self, paper: str) -> Sequence[Mapping[str, Any]]:
-        return self._steps.get(paper, [])
+        return self.upload.get(self.article.get(paper, ""), ({}, None))[0].get("revisions") or []
+
+    def verdicts(self, paper: str) -> Sequence[Mapping[str, Any]]:
+        article = self.article.get(paper, "")
+        summary, blob = self.upload.get(article, ({}, None))
+        by_parse = {s["parse_id"]: s for s in summary.get("revisions") or []}
+        chain, parse = [], summary.get("parse_id")
+        while parse != self.record_parse.get(article) and parse in by_parse:
+            chain.append(by_parse[parse])
+            parse = by_parse[parse]["revision_of"]
+        if parse != self.record_parse.get(article) or not chain:
+            return []
+        if len(chain) > 1:
+            self.incomplete.append(paper)
+        with gzip.open(self.blobs / blob[:2] / f"{blob}.json.gz") as f:
+            uploaded = json.load(f)
+        return [{"revision_of": uploaded["revision_of"], "parse_id": uploaded["parse_id"], "verdicts": uploaded["verdicts"]}]
 
 
 class _RecordFeatures:
@@ -86,7 +113,7 @@ class _RecordFeatures:
         if path is None:
             return None
         with gzip.open(path) as f:
-            return record_features_for(json.load(f), analyses, self.revisions.steps(paper))
+            return record_features_for(json.load(f), analyses, self.revisions.verdicts(paper))
 
 
 class CatalogFeatures(_RecordFeatures):
@@ -119,24 +146,34 @@ class RecordDirectory(_RecordFeatures):
 
 
 def record_features_for(record: Mapping[str, Any], analyses: Sequence[SourceAnalysis],
-                        revisions: Sequence[Mapping[str, Any]] = ()) -> dict[str, dict[str, Any]]:
-    """Neurostore's features of ``analyses`` from ``record``, matched as `sync_analysis_features` matches them and
-    then through ``revisions``"""
+                        revisions: Sequence[Mapping[str, Any]] = ()) -> dict[str, dict[str, dict[str, Any]]]:
+    """Neurostore's features of ``analyses`` from ``record``: `{analysis key: {record analysis id: features}}`, one
+    entry per record analysis of each analysis, matched as `sync_analysis_features` matches them (the analysis's key,
+    through ``revisions``, else the original of an inverse half of a sign split)."""
     os.environ.setdefault("CACHE_REDIS_URL", "redis://unused")   # Neurostore's config requires it at import
     from neurostore.ingest.analysis_features import _reversed, record_features
-    from neurostore.study_schema_tools import record_analysis_key, reported_value
-    by_key = record_features(record)
-    outcome = {record_analysis_key(x): reported_value(x.get("outcome")) for x in record.get("analyses") or []
-               if isinstance(x, dict)}
-    via = reached_through(by_key, revisions)
+    from neurostore.study_schema_tools import reported_value
+    described: dict[str, dict[str, Any]] = {}
+    outcome: dict[str, Optional[str]] = {}
+    for (key, local_id), features in record_features(record, revisions).items():
+        described.setdefault(key, {})[local_id] = features
+    for x in record.get("analyses") or []:
+        if isinstance(x, dict):
+            outcome[x.get("local_id")] = reported_value(x.get("outcome"))
     out = {}
     for a in analyses:
-        m = match(a.key, a.half, a.original, by_key, via)
-        if m is None:
+        if a.key in described:
+            found = described[a.key]
+        elif a.half == "inverse" and a.original in described:
+            try:
+                found = {i: _reversed(f) for i, f in described[a.original].items()}
+            except KeyError:   # a contrast key with no direction in its last part: Neurostore cannot swap its sides
+                out[a.key] = {}
+                continue
+        else:
             continue
-        features = _reversed(by_key[m.record_key]) if m.inverse else by_key[m.record_key]
-        out[a.key] = {**{c: features.get(c) for c in FEATURE_COLUMNS + IDENTITY_COLUMNS},
-                      "record_outcome": outcome.get(m.record_key), "matched": m.how}
+        out[a.key] = {i: {**{c: f.get(c) for c in FEATURE_COLUMNS + IDENTITY_COLUMNS}, "record_outcome": outcome.get(i)}
+                      for i, f in found.items()}
     return out
 
 

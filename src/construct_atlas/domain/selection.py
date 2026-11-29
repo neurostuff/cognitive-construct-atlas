@@ -2,7 +2,9 @@
 
 An analysis's features are Neurostore's `analysis_features` columns (neurostore.ingest.analysis_features), whichever
 source computed them. The selection is the original task-networks export's (sql/export_contrasts.sql in
-neurostore-task-networks): healthy participants only, whole brain, BOLD, a contrast or simple effect, not a
+neurostore-task-networks): healthy participants only, whole brain, BOLD, a plain comparison, a comparison with a
+baseline or a one-sided effect (the record's `contrast_kind`: `condition_vs_condition`, `condition_vs_baseline`,
+`main_effect`; Neurostore's `effect_kind` that stood for this, `contrast` or `simple_effect`, is gone), not a
 meta-analysis, at least one task label. Its peaks come from analyses reported as a significant effect; that filter is
 `significant` below.
 
@@ -38,6 +40,11 @@ def significant(outcome: Optional[str], role: Optional[str], record_outcome: Opt
     return (outcome or (record_outcome if role == "result" else None)) == "significant_effect"
 
 
+#: the contrast kinds the atlas takes, and the export column's older vocabulary for each (`effect_kind`, which the
+#: export's reader still takes)
+KINDS = {"condition_vs_condition": "contrast", "condition_vs_baseline": "contrast", "main_effect": "simple_effect"}
+
+
 def is_healthy(features: Mapping[str, Any], rule: str) -> bool:
     if rule not in RULES:
         raise ValueError(f"unknown health rule {rule!r}; one of {RULES}")
@@ -51,7 +58,7 @@ def selected(features: Mapping[str, Any], rule: str) -> bool:
     return (is_healthy(features, rule)
             and features.get("spatial_scope") == "whole_brain"
             and features.get("measure_type") == "bold_response"
-            and features.get("effect_kind") in ("contrast", "simple_effect")
+            and features.get("contrast_kind") in KINDS
             and not features.get("is_meta_analysis")
             and bool(features.get("task_ids")))
 
@@ -64,5 +71,5 @@ def _flat(text: Optional[str]) -> str:
 def export_row(analysis_id: str, paper: str, features: Mapping[str, Any], peak: Sequence[str]) -> list[str]:
     """one peak (x, y, z, space as the source wrote them) of a selected analysis, in EXPORT_COLUMNS order"""
     return [analysis_id, paper, ",".join(features["task_ids"]), ",".join(features.get("task_family_ids") or []),
-            features["effect_kind"], _flat(features.get("contrast_positive")), _flat(features.get("contrast_negative")),
+            KINDS[features["contrast_kind"]], _flat(features.get("contrast_positive")), _flat(features.get("contrast_negative")),
             ",".join(features.get("contrast_key_ids") or []), *peak]
