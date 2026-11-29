@@ -22,6 +22,7 @@ from ..ports.stores import CorpusRepository, TableSink
 #: tiers made by the old claims pipeline: left out when a claims source is scored
 CLAIMS_TIERS = frozenset({"claims", "hierarchy_claims"})
 GRID_P, GRID_ARTICLES, GRID_TOP = (0.5, 0.7, 0.8, 0.9, 0.95), (1, 2, 3), (1, 2, 3, None)
+GRID_PAPERS = (2, 3, 4)
 
 
 def _on_identity(level: Level) -> Predict:
@@ -70,7 +71,12 @@ class BenchConstructs:
             "coarse": coarse_level(members),
         }
         levels["coarse, gated"] = gated(levels["coarse"], members, parents, unscored_passes=True)
-        tuned: dict[str, Any] = {}
+        tune_no_claims = [t for t in tune if t.tier not in CLAIMS_TIERS]
+        papers_grid = {m: _on_identity(gated(coarse_level(members, m), members, parents, unscored_passes=True))
+                       for m in GRID_PAPERS}
+        by_papers, _ = score(tune, papers_grid, parents, reps=0, halves=("all",))
+        tuned: dict[str, Any] = {"coarse, gated: tune release by min papers": {
+            m: round(by_papers["all"][m]["release"], 4) for m in GRID_PAPERS}}
         variants: dict[str, tuple[Sequence[Credit], Any]] = {}
         for name, found in (claims or {}).items():
             if found and len(found[0].key) == 4:
@@ -82,7 +88,7 @@ class BenchConstructs:
         for name, (found, key_of) in variants.items():
             grid = {(p, m, top): _on_identity(claims_level(found, p, m, top, key_of))
                     for p in GRID_P for m in GRID_ARTICLES for top in GRID_TOP}
-            scores, _ = score([t for t in tune if t.tier not in CLAIMS_TIERS], grid, parents, reps=0, halves=("all",))
+            scores, _ = score(tune_no_claims, grid, parents, reps=0, halves=("all",))
             best = max(grid, key=lambda g: (scores["all"][g]["release"], -g[1], g[0]))
             tuned[name] = {"p": best[0], "min articles": best[1], "top": best[2], "credits": len(found),
                            "tune release by p, min articles, top": {str(g): round(scores["all"][g]["release"], 4)

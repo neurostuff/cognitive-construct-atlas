@@ -16,6 +16,7 @@ from ..domain.claims import (DictionaryScope, RecordScope, dictionary, fold, key
                              scan)
 from ..domain.contrast_identity import identity
 from ..ports.catalogs import TaskInventory
+from ..ports.claims import PaperTexts, RecordConditions
 from ..ports.services import RecordSink
 
 IMAGING = "ns_"
@@ -32,7 +33,7 @@ def _names(side: Optional[str], terms: Mapping[str, Any]) -> frozenset[str]:
 
 
 class ClaimTargets:
-    def __init__(self, records, stem_of: Callable[[str], str], terms: Mapping[str, Any]):
+    def __init__(self, records: RecordConditions, stem_of: Callable[[str], str], terms: Mapping[str, Any]):
         self.records, self.stem_of, self.terms = records, stem_of, terms
 
     def run(self, imaging: set[str], workers: int) -> tuple[dict, dict, dict]:
@@ -109,7 +110,7 @@ def _scan(ref: Any) -> tuple[list[dict], collections.Counter]:
 
 
 class ClaimSearch:
-    def __init__(self, papers, inventory: TaskInventory, tasks: Iterable[Mapping[str, Any]], sink: RecordSink):
+    def __init__(self, papers: PaperTexts, inventory: TaskInventory, tasks: Iterable[Mapping[str, Any]], sink: RecordSink):
         self.papers, self.inventory, self.tasks, self.sink = papers, inventory, list(tasks), sink
 
     def run(self, targets: Mapping[str, Any], dic: Mapping[str, Any], terms: Mapping[str, Any],

@@ -15,14 +15,11 @@ class PaperTexts(Protocol):
 
 
 class RecordConditions(Protocol):
-    """Per article with a record (adapter: the migration's records directory, features by Neurostore's own code)."""
+    """The records (adapter: the migration's records directory, features by Neurostore's own code)."""
 
-    def comparisons(self, article: str) -> Optional[Sequence[Mapping[str, Any]]]:
-        """each record analysis: its `features` (Neurostore's analysis features); None when the article has no record"""
-
-    def conditions(self) -> Iterator[tuple[str, str, str, Sequence[str]]]:
-        """every condition of every record: (article, canonical task, condition name, its own atoms, leaving out
-        those the record states of the whole task)"""
+    def articles(self, with_features: set[str], workers: int) -> Iterator[tuple[str, Optional[Sequence], Sequence]]:
+        """per record: (article, each record analysis's `features` when the article is in `with_features`, else None,
+        and every condition as (canonical task, name, its own atoms, leaving out those stated of the whole task))"""
 
     def paper(self, article: str) -> Optional[str]:
         """the article's Neurostore paper (base study id)"""

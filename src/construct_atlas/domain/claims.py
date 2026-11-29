@@ -1,5 +1,4 @@
-"""Construct claims about a comparison's conditions, from every sentence of a paper (docs/V4_CONTRASTS.md §5), ported
-from legacy/contrast_hub/condition_search.py and cond_pool.py onto v4 identities.
+"""Construct claims about a comparison's conditions, from every sentence of a paper (docs/V4_CONTRASTS.md §5).
 
 A paper is searched only for its own tasks' conditions (`Scope`), so "congruent" in a Simon paper is never a Stroop
 condition:
