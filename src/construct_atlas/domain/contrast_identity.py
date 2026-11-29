@@ -49,6 +49,15 @@ class ContrastIdentity:
     material: frozenset[str]
     frame: Optional[str]
 
+    def to_dict(self) -> dict[str, Any]:
+        return {"task": sorted(self.task), "positive": sorted(self.positive), "negative": sorted(self.negative),
+                "held": sorted(self.held), "material": sorted(self.material), "frame": self.frame}
+
+    @classmethod
+    def from_dict(cls, d: Mapping[str, Any]) -> "ContrastIdentity":
+        return cls(frozenset(d["task"]), frozenset(d["positive"]), frozenset(d["negative"]), frozenset(d["held"]),
+                   frozenset(d["material"]), d["frame"])
+
     @property
     def poolable(self) -> bool:
         return self.frame == PLAIN and bool(self.task) and bool(self.positive) and bool(self.negative)

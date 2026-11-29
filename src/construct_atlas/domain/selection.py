@@ -4,7 +4,7 @@ An analysis's features are Neurostore's `analysis_features` columns (neurostore.
 source computed them. The selection is the original task-networks export's (sql/export_contrasts.sql in
 neurostore-task-networks): healthy participants only, whole brain, BOLD, a contrast or simple effect, not a
 meta-analysis, at least one task label. Its peaks come from analyses reported as a significant effect; that filter is
-the peak source's.
+`significant` below.
 
 Health has two rules:
 - `healthy-only`: a healthy group and no patient group (the original export);
@@ -24,6 +24,18 @@ EXPORT_COLUMNS = ("analysis_id", "base_study_id", "task_ids", "task_family_ids",
 #: the feature columns the selection and the export read
 FEATURE_COLUMNS = ("task_ids", "task_family_ids", "has_healthy", "has_patients", "spatial_scope", "measure_type",
                    "effect_kind", "is_meta_analysis", "contrast_positive", "contrast_negative", "contrast_key_ids")
+
+
+#: the columns the contrast identity and the author rule read (neurostuff/neurostore#1978; `contrast_direction` is
+#: study_schema's, in the key since study_schema#66)
+IDENTITY_COLUMNS = ("contrast_kind", "contrast_direction", "contrast_positive_facets", "contrast_negative_facets",
+                    "contrast_held_facets")
+
+
+def significant(outcome: Optional[str], role: Optional[str], record_outcome: Optional[str]) -> bool:
+    """whether an analysis reports a significant effect: Neurostore's outcome, or, where it holds none, the record's
+    for a result analysis (what Neurostore's ingest does on upload)"""
+    return (outcome or (record_outcome if role == "result" else None)) == "significant_effect"
 
 
 def is_healthy(features: Mapping[str, Any], rule: str) -> bool:

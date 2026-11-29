@@ -11,8 +11,9 @@ from typing import Any, Iterator, Mapping, Optional, Protocol, Sequence
 @dataclass(frozen=True)
 class SourceAnalysis:
     """One Neurostore analysis with peaks: its id, its record key (`source_id`), its sign split (`half`,
-    `original_analysis`, both empty when it is not one), the features Neurostore holds for it now, and its peaks as
-    (x, y, z, space) strings as Neurostore stores them."""
+    `original_analysis`, both empty when it is not one), its outcome and role, the features Neurostore holds for it
+    (empty when the source read none), and its peaks as (x, y, z, space) strings as Neurostore stores them. The
+    outcome defaults to a significant effect, which a source that only reads significant analyses need not state."""
 
     analysis_id: str
     key: str
@@ -20,6 +21,8 @@ class SourceAnalysis:
     original: str = ""
     features: Mapping[str, Any] = field(default_factory=dict)
     peaks: Sequence[Sequence[str]] = ()
+    outcome: str = "significant_effect"
+    role: str = ""
 
 
 class PaperTextSource(Protocol):
@@ -57,16 +60,17 @@ class MapStore(Protocol):
 
 
 class PeakSource(Protocol):
-    """Neurostore's significant analyses with their peaks, grouped by paper (adapter: a read-only export of
-    production, sql/peaks.sql). Each analysis carries its record key, its sign split and the features Neurostore holds
-    for it now, used when no other source has the paper."""
+    """Every analysis with peaks in each paper's current pipeline study, grouped by paper (adapter: a read-only export
+    of production, sql/peaks.sql). Each carries its record key, its sign split, its outcome and role."""
 
     def papers(self) -> Iterator[tuple[str, Sequence[SourceAnalysis]]]: ...
 
 
 class FeatureSource(Protocol):
-    """Analysis features computed from a paper's current extraction record (adapter: the ns-pond catalog's normalize
-    records read by Neurostore's own `record_features`). None when the source has no record for the paper."""
+    """Analysis features computed from a paper's current extraction record, by Neurostore's own `record_features`
+    (adapters: the ns-pond catalog's normalize records; a directory of migrated records). Keyed by the analysis's key.
+    Besides the feature columns each carries `record_outcome` (the record's outcome for the analysis) and `matched`
+    ("direct" or "revision map"). None when the source has no record for the paper."""
 
     def for_paper(self, paper: str, analyses: Sequence[SourceAnalysis]) -> Optional[Mapping[str, Mapping[str, Any]]]: ...
 
@@ -75,3 +79,16 @@ class RowSink(Protocol):
     """Where export rows go (adapter: a headerless TSV file)."""
 
     def write(self, row: Sequence[str]) -> None: ...
+
+
+class RecordSink(Protocol):
+    """Where structured records go (adapter: a JSON-lines file)."""
+
+    def write(self, record: Mapping[str, Any]) -> None: ...
+
+
+class RevisionSource(Protocol):
+    """The upload's revision steps for a paper's records, oldest first: each is {"map": {old key: [new keys]}}
+    (adapter: the ns-pond catalog's upload artifacts)."""
+
+    def steps(self, paper: str) -> Sequence[Mapping[str, Any]]: ...
