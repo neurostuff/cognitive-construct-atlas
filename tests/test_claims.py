@@ -88,6 +88,13 @@ def test_dictionary_scope_compares_the_atoms_only_one_name_has():
         ((STROOP, frozenset({"congruency:congruent"}), frozenset({"congruency:incongruent"})), "congruent", "incongruent")]
 
 
+def test_dictionary_scope_needs_atoms_on_both_sides():
+    # "faces" is a subset of "fearful faces": nothing only faces has, so no comparison
+    d = DictionaryScope(frozenset({"face_perception"}), {"fearful faces": frozenset({"stimulus:face", "emotion:fear"}),
+                                                       "faces": frozenset({"stimulus:face"})})
+    assert d.comparisons({"fearful faces": "fearful faces", "faces": "faces"}) == []
+
+
 def test_dictionary_keeps_names_one_atom_set_dominates():
     rows = [("stroop", "p1", "incongruent", frozenset({"congruency:incongruent"})),
             ("stroop", "p2", "incongruent", frozenset({"congruency:incongruent"})),
@@ -119,10 +126,10 @@ def test_credits_follow_the_stance_label():
 
 
 def test_claims_level_needs_articles_above_the_threshold_one_more_when_reversed():
-    cs = [Credit(KEY, "c:conflict", f"a{i}", f"p{i}", p, False) for i, p in enumerate((0.95, 0.92, 0.5))]
+    cs = [Credit(KEY, "c:conflict", f"a{i}", f"p{i}", p, False) for i, p in enumerate((0.95, 0.9, 0.5))]
     cs += [Credit(KEY, "c:interference", f"b{i}", f"q{i}", 0.99, True) for i in range(2)]
     level = claims_level(cs, p_min=0.9, min_articles=2, top=None)
-    # conflict: a0, a1 above 0.9 (a2 is not): 2 articles; interference: 2 articles, all reversed, needs 3
+    # conflict: a0, a1 at 0.9 or above (a2 is not): 2 articles; interference: 2 articles, all reversed, needs 3
     assert level(KEY, frozenset(), False) == frozenset({"c:conflict"})
     assert level(KEY, frozenset({"p0"}), False) == frozenset()        # one article left
     assert claims_level(cs, 0.9, 1, None)(KEY, frozenset(), False) == frozenset({"c:conflict", "c:interference"})

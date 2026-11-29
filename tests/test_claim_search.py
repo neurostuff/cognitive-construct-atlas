@@ -31,3 +31,41 @@ def test_claim_search_on_a_real_paper(tmp_path):
     assert items[0]["before"].startswith("Trial-unique male and female faces")
     assert items[0]["construct_ids"] == {"memory": ["c:memory"]}
     assert json.loads((tmp_path / "items.jsonl.summary.json").read_text())["sentences"] == 8
+
+
+class Records:
+    """the record side of the migration's records for one article, as `RecordDirectoryConditions` yields it: Neurostore's
+    features of each record analysis (values from record 222lxq5ulrmb: letter encoding vs letter recognition) and the
+    record's conditions"""
+
+    def articles(self, with_features, workers):
+        f = {"task_ids": ["hedtsk_old_new_recognition_memory"], "contrast_kind": "condition_vs_condition",
+             "contrast_positive": "le | letter encoding", "contrast_negative": "lr | letter recognition",
+             "contrast_positive_facets": ["judgment:pleasantness", "phase:encoding"],
+             "contrast_negative_facets": ["judgment:old_new", "phase:retrieval"], "contrast_held_facets": ["stimulus:letters"]}
+        reading = {**f, "contrast_positive": "word encoding", "contrast_negative": "reading",
+                   "contrast_negative_facets": ["operation:reading"]}
+        baseline = {**f, "contrast_kind": "condition_vs_baseline"}
+        yield ("art1", [{"record_analysis": "a1", "features": f}, {"record_analysis": "a2", "features": reading},
+                        {"record_analysis": "a3", "features": baseline}] if "art1" in with_features else None,
+               [("hedtsk_old_new_recognition_memory", "letter encoding", ["judgment:pleasantness", "phase:encoding"]),
+                ("hedtsk_old_new_recognition_memory", "Letter Recognition", ["judgment:old_new", "phase:retrieval"])])
+        yield ("art2", None, [("hedtsk_old_new_recognition_memory", "letter encoding", ["judgment:pleasantness", "phase:encoding"])])
+
+    def paper(self, article):
+        return {"art1": "p1", "art2": "p2"}[article]
+
+
+def test_claim_targets_from_the_records():
+    from construct_atlas.application.claim_search import ClaimTargets
+    terms = {"reading": ["c:reading"]}
+    targets, dic, counts = ClaimTargets(Records(), lambda t: "recognition", terms).run({"art1"}, 1)
+    scope = targets["art1"]["scopes"]["recognition"]
+    # "le" and "lr" are shorter than three characters; "reading" is a construct term, so not a name to search for, and
+    # as one of the paper's conditions it may not be credited either
+    assert [list(s[1:]) for s in scope["sides"]] == [[["letter encoding"], ["letter recognition"]]]
+    assert {"reading", "letter encoding", "phase:encoding", "stimulus:letters"} <= set(scope["atoms"])
+    assert targets["art1"]["paper"] == "p1" and "art2" not in targets
+    assert counts["plain comparisons"] == 1 and counts["plain comparisons without side names"] == 1
+    # "letter encoding" in two papers with one atom set: kept; "letter recognition" in one paper only
+    assert dic == {"recognition": {"letter encoding": ["judgment:pleasantness", "phase:encoding"]}}
