@@ -63,4 +63,3 @@ def remove_edge(parents: Parents, child: str, parent: str) -> bool:
         parents[child].remove(parent)
         return True
     return False
-
