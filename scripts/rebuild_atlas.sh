@@ -1,5 +1,5 @@
 #!/bin/bash
-# The atlas rebuild, docs/REBUILD.md steps 1-7, as one sequence; publishing (step 8) is not in it. Run on beast:
+# The atlas rebuild, docs/REBUILD.md steps 1-8, as one sequence; publishing (step 9) is not in it. Run on beast:
 #   scripts/rebuild_atlas.sh BUILD_DIR [LAST_STEP]
 # Each step writes into BUILD_DIR and is skipped when its output exists, so a rerun resumes. LAST_STEP stops after
 # that step (export_contrasts, carry, claim_targets, claim_search, claim_stance, bench, corpus, constructs, modality,
@@ -35,10 +35,10 @@ step() {   # step NAME OUTPUT: run the function NAME unless OUTPUT exists; stop 
 # 1. the contrast export (identities with modality)
 export_contrasts() { mkdir -p export; cca export-contrasts --peaks "$PEAKS" --catalog "$CATALOG" --records "$RECORDS" \
   --inventory "$INVENTORY" --rule unstated-is-healthy --out export/export.tsv; }
-# 4.2 the release's analyses traced to the current ones, with their constructs
+# 2. the release's analyses traced to the current ones, with their constructs
 carry() { cca carry-over --corpus-dir "$(dirname "$RELEASE")" --corpus "$(basename "$RELEASE")" --peaks "$PEAKS" \
   --keys "$KEYS" --catalog "$CATALOG" --out carry; }
-# 4.5 the literature claims: targets and the per-stem dictionary from the records, the sentences naming a target
+# 3. the literature claims: targets and the per-stem dictionary from the records, the sentences naming a target
 # task's conditions and a construct, the stance model's reading of each (GPU STANCE_GPU, logged in ~/GPU_NOTES.md)
 claim_targets() { cca claim-targets --records "$RECORDS" --catalog "$CATALOG" --imaging "$PR/imaging_papers" \
   --inventory "$INVENTORY" --corpus-dir "$(dirname "$RELEASE")" --corpus "$(basename "$RELEASE")" \
@@ -54,16 +54,16 @@ claim_stance() {
     "$PR/contrast_hub/v7/stance_ft_model" claims/lit_pred.json
   echo "$(date '+%F %T') atlas claims stance (construct-atlas build $B): done, GPU $g free" >> ~/GPU_NOTES.md
 }
-# 5 every construct source scored on the carried analyses, each paper left out (docs/V4_CONTRASTS.md §5): the levels
+# 4. every construct source scored on the carried analyses, each paper left out (docs/V4_CONTRASTS.md §5): the levels
 # pool-constructs uses must keep beating the task here
 bench() { cca bench-constructs --corpus-dir "$(dirname "$RELEASE")" --corpus "$(basename "$RELEASE")" \
   --identities export/export.tsv.identities.jsonl --carried carry/carried.json \
   --tiers "$PR/contrast_hub/v7/constructs_dir/contrast_constructs_phase.json" --hub-dir "$PR/contrast_hub/v7" \
   --legacy-root "$LEG" --inventory "$INVENTORY" --claims literature=claims/items_lit.jsonl:claims/lit_pred.json \
   --catalog "$CATALOG" --out bench; }
-# 2. base corpus: documents are contrasts, authors their task labels and the shared pattern
+# 5. base corpus: documents are contrasts, authors their task labels and the shared pattern
 corpus() { PYTHONPATH=$TN "$TNPY" -m task_networks build export/export.tsv corpus.json; }
-# 3. task constructs and the hierarchy: a task the release's claims catalog covers keeps its constructs from it; a task
+# 5. task constructs and the hierarchy: a task the release's claims catalog covers keeps its constructs from it; a task
 # only the current catalog covers takes them from there; this repo's category and claims mapping for the rest
 constructs() {
   rm -rf root; mkdir -p root/vocab; ln -s "$PR/code" root/code
@@ -77,10 +77,10 @@ json.dump({**new, **{t: v for t, v in old.items() if v}}, open(sys.argv[3], "w")
     "$OLD_PASS" "$PR/vocab/task_constructs_pass.json" root/vocab/task_constructs_pass.json
   (cd root && "$CCPY" code/build_construct_corpus.py "$B/corpus.json" "$B/corpus_constructs.json" both 1)
 }
-# modality and material authors, from the export's record tasks
+# 5. modality and material authors, from the export's record tasks
 modality() { cca contrast-modality --identities export/export.tsv.identities.jsonl --out contrast_modality.json
   MATERIAL=1 "$TNPY" "$LEG/add_modality.py" corpus_constructs.json corpus_constructs_mat.json; }
-# 5.2 the hierarchy normalized onto the Cognitive Atlas (the release's judgements and this repo's for the nodes they
+# 5. the hierarchy normalized onto the Cognitive Atlas (the release's judgements and this repo's for the nodes they
 # do not cover), before constructs are pooled against the tasks'
 normalize() {
   "$TNPY" -I -c 'import json, sys
@@ -89,13 +89,13 @@ json.dump({**old, **{k: v for k, v in new.items() if not k.startswith("_")}}, op
     "$PR/atm/cogat_normalize.json" "$REPO/inputs/cogat_normalize_v4.json" cogat_normalize.json
   "$TNPY" "$CH/cogat_apply.py" corpus_constructs_mat.json cogat_normalize.json "$PR/atm/cogat_overrides.json" corpus_hierarchy.json
 }
-# 4.3 constructs per analysis: own, identity pool, coarse, literature claims, task
+# 6. constructs per analysis: own, identity pool, coarse, literature claims, task
 pool() { cca pool-constructs --corpus-dir . --corpus corpus_hierarchy.json --identities export/export.tsv.identities.jsonl \
   --carried carry/carried.json --claims claims/items_lit.jsonl:claims/lit_pred.json --out constructs; }
-# 4.3 (cont.) the constructs as authors; the analyses the author rule leaves out leave the corpus
+# 6. the constructs as authors; the analyses the author rule leaves out leave the corpus
 authors() { cca apply-constructs --corpus-dir . --corpus-in corpus_hierarchy.json --corpus-out corpus_authors.json \
   --constructs constructs/analysis_constructs.json; }
-# 5.3-5.6 attachment and connection judgements, the audits' task moves and edge removals, the folded copy
+# 6. attachment and connection judgements, the audits' task moves and edge removals, the folded copy
 corrections() {
   "$TNPY" "$CH/cogat_attach.py" apply corpus_authors.json "$PR/atm/cogat_attach.json" "$PR/atm/cogat_attach_overrides.json" corpus_attached.json
   "$TNPY" "$CH/cogat_connect.py" apply corpus_attached.json "$PR/atm/cogat_connect.json" corpus_connected.json
@@ -105,7 +105,7 @@ corrections() {
     --proposals "$PR/atm/audit/proposals2.json" --moves "$PR/atm/audit/task_moves2.json" --edges
   "$TNPY" "$PR/code/contrast_hub/fold_duplicates.py" corpus_w_B.json corpus_w_B_release.json
 }
-# 6. fits: K = 30, 100 Gibbs-initialized seeds (100-199) and 50 paper bootstraps (seeds 500-549, resamples 0-49),
+# 7. fits: K = 30, 100 Gibbs-initialized seeds (100-199) and 50 paper bootstraps (seeds 500-549, resamples 0-49),
 # 1000 iterations. The v4 corpus needs two 8 GB GPUs per fit: one worker per GPU pair in GPU_PAIRS, each waiting until
 # its GPUs are idle; logged in ~/GPU_NOTES.md. A rerun queues only the fits not yet written.
 fits() {
@@ -131,11 +131,11 @@ fits() {
   for gs in ${GPU_PAIRS:-0,1 2,3}; do worker "$gs" & sleep 2; done; wait
   [ "$(ls fits/seeds/*_n.npy | wc -l)" -eq 100 ] && [ "$(ls fits/boot/*_n.npy | wc -l)" -eq 50 ] && touch fits/done
 }
-# 7. release tables: tasks, contrasts (task and identity), concepts, their relations, every analysis
+# 8. release tables: tasks, contrasts (task and identity), concepts, their relations, every analysis
 release() { cca export-release --corpus-dir . --corpus corpus_w_B_release.json --identities export/export.tsv.identities.jsonl \
   --constructs constructs/analysis_constructs.json --cogat "$CH/cogat_concepts.json" --inventory "$INVENTORY" \
   --connect "$PR/atm/cogat_connect.json" --proposals "$PR/atm/audit/proposals.json" "$PR/atm/audit/proposals2.json" --out tables; }
-# 7. maps and page data (the release's release_wB30_post2.sh): construct and task maps from the ensemble, MKDAChi2,
+# 8. maps and page data (the release's release_wB30_post2.sh): construct and task maps from the ensemble, MKDAChi2,
 # contrast maps on the release tables' contrasts, networks, analysis listings (names read from Neurostore's public API,
 # cached; the release's cache seeds it)
 maps() {
