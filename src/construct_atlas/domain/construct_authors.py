@@ -2,8 +2,8 @@
 
 The corpus comes with no construct authors (constructs are its tasks' parents). An analysis the author rule leaves out
 leaves the corpus; the rest keep their task, modality, material and shared-pattern authors and add, as construct
-authors, the constructs pool-constructs gave them, or the one deactivation author. A construct that is not a node yet becomes a node with no parent and is listed, for the attachment
-step. The release built this with `contrast_construct_authors.py` and `within_corpus.py` from the contrast hub.
+authors, the constructs pool-constructs gave them, or the one deactivation author. A construct that is not a node yet
+becomes a node with no parent and is listed, for the attachment step.
 """
 from __future__ import annotations
 
