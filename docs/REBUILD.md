@@ -98,7 +98,7 @@ changes. Writes `carry/carried.json`, `carry/carry_map.json`, `carry/carry_over.
   no successor, 110 several with the same peaks, 590 fold onto a successor another analysis already carried. The map's
   targets are identical to the prototype's `carry_map.json`.
 
-## 3. Literature claims (`claim_targets`, `claim_search`, `claim_stance`; CPU ~1 h, then GPU ~30 min)
+## 3. Literature claims (`claim_targets`, `claim_search`, `claim_stance`; CPU ~3 min, then GPU ~30 min)
 
 ```bash
 construct-atlas claim-targets --records $RECORDS --catalog $CATALOG --imaging $PILOT/imaging_papers --inventory $INVENTORY \
@@ -116,8 +116,9 @@ literature papers naming two of a target task's conditions and a construct term 
 nodes); the fine-tuned DeBERTa stance model (no retrain) credits the construct to the comparison or its reverse. The
 result is keyed by `(stem, compared)`. Design and measurements: docs/V4_CONTRASTS.md §5.
 
-- **Shakedown:** targets for 5,521 imaging articles, 196 stems, 5,784 dictionary names (the same as the claims
-  benchmark's, key order aside); the literature search and stance as in §5 (213,121 items in 267,033 papers).
+- **Shakedown:** targets for 5,521 imaging articles, 196 stems, 5,784 dictionary names; 213,121 items from 267,033
+  literature papers (58.7M sentences). Both are the claims benchmark's, record for record (files are written in worker
+  order, so compare them as sets).
 
 ## 4. Benchmark (`bench`, ~10 min)
 
