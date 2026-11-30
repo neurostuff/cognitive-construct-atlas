@@ -50,8 +50,18 @@ from task_networks import model as M  # noqa: E402
 import os
 BURN_IN = int(os.environ.get("GIBBS_BURN_IN", 100))  # CBIG burn_in; the env override is for quick tests only
 MIN_BLOCKS = 10  # Gibbs blocks per sweep (more blocks = closer to sequential Gibbs, slower)
-DEV = os.environ.get("GIBBS_DEVICE", "cuda:0")  # checks can run on "cpu"
+# devices, comma-separated; checks can run on "cpu". A corpus whose token-author pairs do not fit one device's memory
+# (the v4 corpus: 187M pairs, 6 GB of index tensors) is spread over several: its chunks go round the devices.
+DEVS = os.environ.get("GIBBS_DEVICE", "cuda:0").split(",")
 SMOOTH_SIGMA = 3.65  # mm: 5 passes of a 3x3x3 box at 2 mm (CBIG init_smooth = 5), as a Gaussian
+# Speed options, off by default so a release's fits are all made the same way (2026-11-14; measured on corpus B, K = 30:
+# an EM iteration is 97% E-step on the GPU, so only the Gibbs stage gains: the per-block parameter refresh was 0.07 s
+# of a 0.17 s block). GIBBS_FAST=1: that refresh as two matrix products instead of a Python loop over nodes (same
+# arithmetic; sums in a different order, so draws can differ from the default path's in the last bits).
+# GIBBS_THREADS=n: cap this process's CPU threads (several fits on one machine otherwise each take every core).
+FAST = os.environ.get("GIBBS_FAST") == "1"
+if os.environ.get("GIBBS_THREADS"):
+    torch.set_num_threads(int(os.environ["GIBBS_THREADS"]))
 
 
 class SampleSplit(M._Split):
@@ -106,6 +116,32 @@ def theta_from(n, s, parents, order):
     return th / th.sum(1, keepdims=True)
 
 
+def theta_mats(parents, order):
+    """theta_from as matrices: pooled counts N = A n, and prior = Pm bar for nodes with parents (`root` rows take the
+    global mixture)"""
+    k = len(parents); A = np.eye(k); Pm = np.zeros((k, k))
+    for i in order:
+        for p in parents[i]:
+            A[p] += A[i] / len(parents[i])
+    for i, ps in enumerate(parents):
+        for p in ps:
+            Pm[i, p] += 1.0 / len(ps)
+    return torch.tensor(A), torch.tensor(Pm), torch.tensor(np.array([not ps for ps in parents]))
+
+
+def theta_from_m(n, s, mats):
+    """theta_from on a tensor of counts, with theta_mats' matrices"""
+    if s > 0:
+        A, Pm, root = mats
+        glob = n.sum(0) + M.ALPHA; glob = glob / glob.sum()
+        bar = A @ n + 1.0; bar = bar / bar.sum(1, keepdim=True)
+        prior = Pm @ bar; prior[root] = glob
+        th = n + s * prior + M.ALPHA
+    else:
+        th = n + M.ALPHA
+    return th / th.sum(1, keepdim=True)
+
+
 def bottom_up(parents):
     children = [[] for _ in parents]
     for c, ps in enumerate(parents):
@@ -152,9 +188,10 @@ def gibbs(split, parents, K, s, seed, sweeps=BURN_IN, verbose=False):
     th0 = torch.full((nn, K), 1.0 / K); be0 = torch.full((K, V), 1.0 / V)
     parts = [split.sample(c, th0, be0, gen) for c in range(len(split.chunks))]
     n = sum(p[0] for p in parts); b = sum(p[1] for p in parts)
+    mats = theta_mats(parents, order) if FAST and s > 0 else None
     for sw in range(sweeps):
         for c in rng.permutation(len(split.chunks)):
-            th = torch.tensor(theta_from(n.numpy(), s, parents, order))
+            th = theta_from_m(n, s, mats) if FAST else torch.tensor(theta_from(n.numpy(), s, parents, order))
             bb = b.T + M.ETA; be = bb / bb.sum(1, keepdim=True)
             new = split.sample(c, th, be, gen)
             n += new[0] - parts[c][0]; b += new[1] - parts[c][1]        # replace the block's assignments
@@ -186,7 +223,7 @@ def main():
         from task_networks.corpus import load_corpus
         C = load_corpus(sys.argv[2]); D = 300; K = 6; R = 400
         docs, auth = C["toks"][:D], C["auth"][:D]
-        sp = make_split(docs, auth, len(C["nodes"]), K, len(C["xyz"]), [DEV])
+        sp = make_split(docs, auth, len(C["nodes"]), K, len(C["xyz"]), DEVS)
         g = torch.Generator().manual_seed(1)
         th = torch.rand(len(C["nodes"]), K, generator=g) + 0.1; th /= th.sum(1, keepdim=True)
         be = torch.rand(K, len(C["xyz"]), generator=g) + 0.1; be /= be.sum(1, keepdim=True)
@@ -216,10 +253,10 @@ def main():
                 aa = rng.choice(a); k = rng.choice(K, p=theta[aa]); toks.append(rng.choice(V, p=beta[k]))
             docs.append(np.unique(toks)); auth.append(np.array(a))
         parents = [[] for _ in range(A_)]
-        sp = make_split(docs, auth, A_, K, V, [DEV])
+        sp = make_split(docs, auth, A_, K, V, DEVS)
         n, b = gibbs(sp, parents, K, 0.0, seed=0, sweeps=100)
         th0, be0 = init_from(n, b, 0.0, parents, xyz)
-        th, be, ll, it = em_from(docs, auth, A_, parents, K, 0.0, V, th0, be0, 500, [DEV])
+        th, be, ll, it = em_from(docs, auth, A_, parents, K, 0.0, V, th0, be0, 500, DEVS)
         z = lambda X: (X - X.mean(1, keepdims=True)) / X.std(1, keepdims=True)
         from scipy.optimize import linear_sum_assignment
         for name, est in (("after Gibbs", be0), ("after EM", be)):
@@ -241,14 +278,14 @@ def main():
         toks = [toks[i] for i in keep]; auth = [auth[i] for i in keep]
     args = (toks, auth, len(C["nodes"]))
     t0 = time.time()
-    sp = make_split(*args, K, len(C["xyz"]), [DEV])
+    sp = make_split(*args, K, len(C["xyz"]), DEVS)
     n, b = gibbs(sp, C["parents"], K, 100.0, seed, verbose=True); del sp
     tg = time.time() - t0
     th0, be0 = init_from(n, b, 100.0, C["parents"], C["xyz"])
-    th, be, ll, it = em_from(*args, C["parents"], K, 100.0, len(C["xyz"]), th0, be0, iters, [DEV])
+    th, be, ll, it = em_from(*args, C["parents"], K, 100.0, len(C["xyz"]), th0, be0, iters, DEVS)
     np.save(f"{out}_beta.npy", be.astype(np.float32)); np.save(f"{out}_theta.npy", th.astype(np.float32))
     np.save(f"{out}_xyz.npy", C["xyz"])
-    sp = make_split(*args, K, len(C["xyz"]), [DEV])                             # counts on the fitted data
+    sp = make_split(*args, K, len(C["xyz"]), DEVS)                             # counts on the fitted data
     n_fit, _, _ = M._Split.estep(sp, torch.tensor(th.astype(float)), torch.tensor(be.astype(float))); del sp
     np.save(f"{out}_n.npy", n_fit)
     zb = (be - be.mean(1, keepdims=True)) / be.std(1, keepdims=True); rr = zb @ zb.T / be.shape[1]; np.fill_diagonal(rr, -1)

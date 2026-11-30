@@ -82,26 +82,29 @@ corrections() {
   "$TNPY" "$PR/code/contrast_hub/fold_duplicates.py" corpus_w_B.json corpus_w_B_release.json
 }
 # 6. fits: K = 30, 100 Gibbs-initialized seeds (100-199) and 50 paper bootstraps (seeds 500-549, resamples 0-49),
-# 1000 iterations, one worker per GPU in GPUS, each waiting until its GPU is idle; logged in ~/GPU_NOTES.md
+# 1000 iterations. The v4 corpus needs two 8 GB GPUs per fit: one worker per GPU pair in GPU_PAIRS, each waiting until
+# its GPUs are idle; logged in ~/GPU_NOTES.md. A rerun queues only the fits not yet written.
 fits() {
-  mkdir -p fits/seeds fits/boot; Q=fits/queue.txt
-  [ -f $Q ] || { for s in $(seq 100 199); do echo "gibbs $s"; done; for b in $(seq 0 49); do echo "boot $b"; done; } > $Q
-  idle() { [ "$(nvidia-smi --query-gpu=memory.used --format=csv,noheader,nounits -i "$1")" -lt 1000 ]; }
+  mkdir -p fits/seeds fits/boot; Q=fits/queue.txt; : > $Q
+  for s in $(seq 100 199); do [ -e fits/seeds/gibbs_s${s}_n.npy ] || echo "gibbs $s" >> $Q; done
+  for b in $(seq 0 49); do [ -e fits/boot/gibbs_s$((500 + b))_n.npy ] || echo "boot $b" >> $Q; done
+  idle() { local g; for g in ${1//,/ }; do
+    [ "$(nvidia-smi --query-gpu=memory.used --format=csv,noheader,nounits -i "$g")" -lt 1000 ] || return 1; done; }
   worker() {
-    local g=$1 J kind i
-    until idle "$g"; do sleep 120; done
-    echo "$(date '+%F %T') atlas fits (construct-atlas build $B): K = 30 queue on GPU $g" >> ~/GPU_NOTES.md
+    local gs=$1 J kind i s out rc
+    until idle "$gs"; do sleep 120; done
+    echo "$(date '+%F %T') atlas fits (construct-atlas build $B): K = 30 queue on GPUs $gs" >> ~/GPU_NOTES.md
     while J=$(flock $Q.lock sh -c "head -1 $Q; sed -i 1d $Q") && [ -n "$J" ]; do
       read -r kind i <<< "$J"
-      case $kind in
-        gibbs) CUDA_VISIBLE_DEVICES=$g PYTHONPATH=$TN "$TNPY" "$PR/code/gibbs_init.py" fit corpus_w_B.json 30 fits/seeds/gibbs_s$i $i 1000 > fits/seeds/gibbs_s$i.log 2>&1 ;;
-        boot) CUDA_VISIBLE_DEVICES=$g PYTHONPATH=$TN "$TNPY" "$PR/code/gibbs_init.py" fit corpus_w_B.json 30 fits/boot/gibbs_s$((500 + i)) $((500 + i)) 1000 $i > fits/boot/gibbs_s$((500 + i)).log 2>&1 ;;
-      esac
-      echo "$(date -Is) gpu $g $kind $i exit $?"
+      if [ "$kind" = gibbs ]; then s=$i; out=fits/seeds/gibbs_s$s; set -- $s 1000; else s=$((500 + i)); out=fits/boot/gibbs_s$s; set -- $s 1000 $i; fi
+      rc=0; CUDA_VISIBLE_DEVICES=$gs GIBBS_DEVICE=$(echo "$gs" | awk -F, '{for (k = 0; k < NF; k++) printf "%scuda:%d", (k ? "," : ""), k}') \
+        PYTHONPATH=$TN "$TNPY" "$LEG/gibbs_init.py" fit corpus_w_B.json 30 "$out" "$@" > "$out.log" 2>&1 || rc=$?
+      echo "$(date -Is) gpus $gs $kind $i exit $rc"
+      [ $rc -eq 0 ] || break
     done
-    echo "$(date '+%F %T') atlas fits (construct-atlas build $B): queue done, GPU $g free" >> ~/GPU_NOTES.md
+    echo "$(date '+%F %T') atlas fits (construct-atlas build $B): queue done, GPUs $gs free" >> ~/GPU_NOTES.md
   }
-  for g in ${GPUS:-0 1 2 3}; do worker "$g" & sleep 2; done; wait
+  for gs in ${GPU_PAIRS:-0,1 2,3}; do worker "$gs" & sleep 2; done; wait
   [ "$(ls fits/seeds/*_n.npy | wc -l)" -eq 100 ] && [ "$(ls fits/boot/*_n.npy | wc -l)" -eq 50 ] && touch fits/done
 }
 
