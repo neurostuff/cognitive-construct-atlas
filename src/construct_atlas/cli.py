@@ -46,12 +46,36 @@ def _compile_audit(a: argparse.Namespace) -> None:
 
 
 def _export_contrasts(a: argparse.Namespace) -> None:
-    from .adapters.neurostore import CatalogFeatures, PeakExportFile, TsvRows
+    from .adapters.neurostore import CatalogFeatures, CatalogRevisions, JsonLines, PeakExportFile, RecordDirectory, TsvRows
     from .application.export_contrasts import ExportContrasts
-    features = CatalogFeatures(a.catalog, a.source)
-    with TsvRows(a.out) as sink:
-        summary = ExportContrasts(PeakExportFile(a.peaks), features, sink).run(a.rule)
+    revisions = CatalogRevisions(a.catalog)
+    features = RecordDirectory(a.records, a.catalog, revisions) if a.records else CatalogFeatures(a.catalog, revisions, a.source)
+    inventory = JsonTaskInventory(a.inventory)
+    with TsvRows(a.out) as sink, JsonLines(a.out + ".identities.jsonl") as identities:
+        summary = ExportContrasts(PeakExportFile(a.peaks), features, sink, identities, inventory.stem).run(a.rule)
+    summary["papers whose earlier revision verdicts are not in the catalog"] = revisions.incomplete
     Path(a.out + ".summary.json").write_text(json.dumps(summary, indent=1))
+    print(json.dumps(summary, indent=1))
+
+
+def _carry_over(a: argparse.Namespace) -> None:
+    from .adapters.neurostore import AnalysisKeysFile, CatalogRevisions, PeakExportFile
+    from .application.carry_over import CarryOver
+    proposals = [read_json(p) for p in a.proposals]
+    summary = CarryOver(JsonCorpusRepository(a.corpus_dir), PeakExportFile(a.peaks), CatalogRevisions(a.catalog),
+                        AnalysisKeysFile(a.keys).keys, DirectoryTableSink(a.out)).run(
+        a.corpus, set(read_json(a.phase)) if a.phase else set(), {x["analysis"] for p in proposals for x in p["wrong_construct"]})
+    Path(a.out, "carry_over.summary.json").write_text(json.dumps(summary, indent=1))
+    print(json.dumps(summary, indent=1))
+
+
+def _pool_constructs(a: argparse.Namespace) -> None:
+    from .application.pool_constructs import PoolConstructs
+    with open(a.identities) as f:
+        identities = [json.loads(line) for line in f if line.strip()]
+    summary = PoolConstructs(JsonCorpusRepository(a.corpus_dir), DirectoryTableSink(a.out)).run(
+        a.corpus, identities, read_json(a.carried))
+    Path(a.out, "pool_constructs.summary.json").write_text(json.dumps(summary, indent=1))
     print(json.dumps(summary, indent=1))
 
 
@@ -86,12 +110,25 @@ def main(argv: list[str] | None = None) -> None:
     c = sub.add_parser("compile-audit", help="readers' verdicts -> proposals and task moves")
     c.add_argument("--result", required=True); c.add_argument("--packets", required=True); c.add_argument("--out", required=True)
     c.add_argument("--inventory"); c.add_argument("--moves-out"); c.set_defaults(func=_compile_audit)
-    s = sub.add_parser("export-contrasts", help="the contrast export, features from the ns-pond catalog's records")
-    s.add_argument("--peaks", required=True, help="production's analyses with peaks (scripts/export_peaks.sh)")
-    s.add_argument("--catalog", required=True, help="the ns-pond catalog.sqlite (read-only)")
+    s = sub.add_parser("export-contrasts", help="the contrast export and each analysis's identity, features from records")
+    s.add_argument("--peaks", required=True, help="every analysis with peaks (scripts/export_peaks.sh)")
+    s.add_argument("--catalog", required=True, help="the ns-pond catalog.sqlite (read-only): revision maps, and the records")
+    s.add_argument("--records", help="the migration's records directory (index.jsonl, blobs/) instead of the catalog's records")
     s.add_argument("--source", default="ns-27b", help="the record source in the catalog")
+    s.add_argument("--inventory", required=True, help="task inventory JSON (task stems)")
     s.add_argument("--rule", default="unstated-is-healthy", choices=RULES, help="which analyses count as healthy")
-    s.add_argument("--out", required=True, help="export TSV (and OUT.summary.json)"); s.set_defaults(func=_export_contrasts)
+    s.add_argument("--out", required=True, help="export TSV (and OUT.identities.jsonl, OUT.summary.json)"); s.set_defaults(func=_export_contrasts)
+    o = sub.add_parser("carry-over", help="trace the release's analyses to the current ones and carry their constructs")
+    o.add_argument("--corpus-dir", default="."); o.add_argument("--corpus", required=True, help="the release corpus (corpus_w_B.json)")
+    o.add_argument("--peaks", required=True); o.add_argument("--keys", required=True, help="sql/analysis_keys.sql output")
+    o.add_argument("--catalog", required=True); o.add_argument("--phase", help="phase readings JSON (keys: analysis ids)")
+    o.add_argument("--proposals", nargs="*", default=[], help="audit proposals files"); o.add_argument("--out", required=True)
+    o.set_defaults(func=_carry_over)
+    q = sub.add_parser("pool-constructs", help="constructs per exported analysis: carried, pooled by identity (gated), task")
+    q.add_argument("--corpus-dir", default="."); q.add_argument("--corpus", required=True, help="corpus with the task constructs")
+    q.add_argument("--identities", required=True, help="export-contrasts' OUT.identities.jsonl")
+    q.add_argument("--carried", required=True, help="carry-over's carried.json"); q.add_argument("--out", required=True)
+    q.set_defaults(func=_pool_constructs)
     k = sub.add_parser("check-features", help="Neurostore's feature code on its own stored records vs its stored features")
     k.add_argument("--records", required=True, help="sql/feature_parity.sql output (JSON lines)"); k.set_defaults(func=_check_features)
     a = p.parse_args(argv)

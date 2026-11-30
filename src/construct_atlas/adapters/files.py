@@ -67,5 +67,8 @@ class JsonTaskInventory:
     def get(self, task_id: str) -> Optional[Mapping]:
         return self._by_id.get(task_id)
 
+    def stem(self, task_id: str) -> str:
+        return (self._by_id.get(task_id) or {}).get("stem") or task_id
+
     def tasks(self) -> list[Mapping]:
         return list(self._by_id.values())

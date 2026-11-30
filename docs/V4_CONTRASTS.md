@@ -1,7 +1,6 @@
 # The atlas on ns-pond's v4 contrast structure
 
-Status: design, 2026-11-28; identity adopted 2026-11-29 (§2). Nothing here is built yet except the export of `docs/REBUILD.md` step 1, which this
-changes. Measurements are from beast `/data2/james/atlas-catalog-20261128/` (`recover.py`, `carry.py`,
+Status: design, 2026-11-28; identity adopted 2026-11-29 (§2). Built in the package 2026-11-29: the export (§1), the identity (§2), the author rule (§3), carry-over and pooling with its gate (§4); not built: candidates (§4.3) and the fill (§5). Measurements are from beast `/data2/james/atlas-catalog-20261128/` (`recover.py`, `carry.py`,
 `why_succ.py`, `why_lost.py`), against the release corpus `corpus_w_B.json` (27,905 analyses).
 
 ## Question
@@ -187,8 +186,7 @@ In the package, behind the existing ports:
   - `material` is the held atoms on the material axes, including the task's own.
   - It runs on the catalog once #1978 is in the export's Neurostore environment and the catalog's vocabularies are
     migrated.
-- To build: the author rule (§3), `application/carry_over.py` (tracing and per-analysis carry-over), and
-  `application/pool_constructs.py` (pooling with its gate). The claims fill stays in `legacy/contrast_hub/` behind a `ClaimSource` port until it is ported.
+- Built 2026-11-29: the author rule (`domain/authors.py`), `application/carry_over.py` and `application/pool_constructs.py` (pooling with its gate). The claims fill stays in `legacy/contrast_hub/` behind a `ClaimSource` port until it is ported.
 
 ## Upstream, outside the atlas
 

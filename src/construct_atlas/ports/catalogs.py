@@ -26,3 +26,6 @@ class TaskInventory(Protocol):
 
     def get(self, task_id: str) -> Optional[Mapping]:
         """the inventory record of a task, or None for a provisional task or a family"""
+
+    def stem(self, task_id: str) -> str:
+        """the task's inventory stem: variants of one paradigm share it; the id itself when it has none"""
