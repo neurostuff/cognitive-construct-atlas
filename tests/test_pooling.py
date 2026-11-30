@@ -55,10 +55,11 @@ def test_one_paper_cannot_be_scored():
 
 
 def test_sources_most_specific_first():
-    assert own_source(A, B, F) == (A, "carried")
-    assert own_source(frozenset(), B, F) == (B, "pool")
-    assert own_source(frozenset(), frozenset(), F) == (F, "task")
-    assert own_source(frozenset(), frozenset(), frozenset()) == (frozenset(), "none")
+    assert own_source(A, [("pool", B)], F) == (A, "carried")
+    assert own_source(frozenset(), [("pool", B), ("coarse", P)], F) == (B, "pool")
+    assert own_source(frozenset(), [("pool", frozenset()), ("coarse", P)], F) == (P, "coarse")
+    assert own_source(frozenset(), [("pool", frozenset())], F) == (F, "task")
+    assert own_source(frozenset(), [], frozenset()) == (frozenset(), "none")
 
 
 def test_task_constructs_are_the_concepts_above_the_task_not_its_family():

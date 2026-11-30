@@ -13,17 +13,16 @@ from .domain.selection import RULES
 
 
 def _export_release(a: argparse.Namespace) -> None:
-    from .adapters.legacy_hub import LegacyHubCatalog
-    hub_dir = Path(a.hub_dir)
     proposals = [read_json(p) for p in a.proposals]
     connect = read_json(a.connect) if a.connect else {}
-    use_case = ExportRelease(JsonCorpusRepository(a.corpus_dir), LegacyHubCatalog(hub_dir / "hub.json", a.legacy_root),
-                             CognitiveAtlasDump(a.cogat), JsonTaskInventory(a.inventory), DirectoryTableSink(a.out))
+    with open(a.identities) as f:
+        identities = {r["analysis"]: r for r in map(json.loads, f)}
+    use_case = ExportRelease(JsonCorpusRepository(a.corpus_dir), CognitiveAtlasDump(a.cogat), JsonTaskInventory(a.inventory),
+                             DirectoryTableSink(a.out))
     release = use_case.run(
-        a.corpus, read_json(hub_dir / "corpus_assign.json"), read_json(a.sources),
+        a.corpus, identities, read_json(a.constructs),
         added_edges={(n, "c:" + x) for n, v in connect.items() for x in v["add"]},
-        audited={x["analysis"] for p in proposals for x in p["wrong_construct"]},
-        removed_edges=[e for p in proposals[:1] for e in p.get("edges", []) if e["decision"] == "remove"])
+        removed_edges=[e for p in proposals for e in p.get("edges", []) if e["decision"] == "remove"])
     print(json.dumps(release.summary, indent=1))
 
 
@@ -73,9 +72,79 @@ def _pool_constructs(a: argparse.Namespace) -> None:
     from .application.pool_constructs import PoolConstructs
     with open(a.identities) as f:
         identities = [json.loads(line) for line in f if line.strip()]
+    from .adapters.claims import read_credits
+    items, stance = a.claims.split(":")
     summary = PoolConstructs(JsonCorpusRepository(a.corpus_dir), DirectoryTableSink(a.out)).run(
-        a.corpus, identities, read_json(a.carried))
+        a.corpus, identities, read_json(a.carried), read_credits(items, stance, {}))
     Path(a.out, "pool_constructs.summary.json").write_text(json.dumps(summary, indent=1))
+    print(json.dumps(summary, indent=1))
+
+
+def _apply_constructs(a: argparse.Namespace) -> None:
+    from .application.apply_constructs import ApplyConstructs
+    summary = ApplyConstructs(JsonCorpusRepository(a.corpus_dir)).run(a.corpus_in, a.corpus_out, read_json(a.constructs))
+    print(json.dumps(summary, indent=1))
+
+
+def _contrast_modality(a: argparse.Namespace) -> None:
+    from .domain.modality import contrast_modality
+    with open(a.identities) as f:
+        out = {r["analysis"]: contrast_modality(r["modality"]) for r in map(json.loads, f)}
+    Path(a.out).write_text(json.dumps(out))
+
+
+def _bench_constructs(a: argparse.Namespace) -> None:
+    from .adapters.legacy_hub import LegacyHubCatalog
+    from .application.bench_constructs import BenchConstructs
+    with open(a.identities) as f:
+        identities = [json.loads(line) for line in f if line.strip()]
+    hub_dir = Path(a.hub_dir)
+    claims = None
+    if a.claims:
+        from .adapters.claims import catalog_papers, read_credits
+        paper_of = catalog_papers(a.catalog)
+        claims = {name: read_credits(items, stance, paper_of) for name, items, stance in
+                  (c.split("=", 1)[:1] + c.split("=", 1)[1].split(":") for c in a.claims)}
+    summary = BenchConstructs(JsonCorpusRepository(a.corpus_dir), LegacyHubCatalog(hub_dir / "hub.json", a.legacy_root),
+                              JsonTaskInventory(a.inventory), DirectoryTableSink(a.out)).run(
+        a.corpus, identities, read_json(a.carried), read_json(a.tiers), read_json(hub_dir / "corpus_assign.json"), claims,
+        a.reps)
+    table = summary.get("without the claims tier") or summary["all specific tiers"]
+    print(json.dumps({k: v["release"] for k, v in table["held-out"].items() if not k.startswith("by ")}, indent=1))
+
+
+def _terms(a: argparse.Namespace) -> dict:
+    from .adapters.claims import construct_terms
+    nodes = set(JsonCorpusRepository(a.corpus_dir).load(a.corpus).parents)
+    return construct_terms(read_json(a.strings), read_json(a.taxonomy), read_json(a.normalize),
+                           read_json(a.overrides)["overrides"], nodes)
+
+
+def _claim_targets(a: argparse.Namespace) -> None:
+    from .adapters.claims import PaperDirectories, RecordDirectoryConditions
+    from .application.claim_search import IMAGING, ClaimTargets
+    imaging = {p.stem[len(IMAGING):] for p in PaperDirectories([a.imaging]).refs()}
+    terms = _terms(a)
+    targets, dic, counts = ClaimTargets(RecordDirectoryConditions(a.records, a.catalog), JsonTaskInventory(a.inventory).stem,
+                                        terms).run(imaging, a.workers)
+    out = Path(a.out)
+    out.mkdir(parents=True, exist_ok=True)
+    for name, obj in (("targets", targets), ("dictionary", dic), ("terms", {k: sorted(v) for k, v in terms.items()}),
+                      ("claim_targets.summary", counts)):
+        (out / f"{name}.json").write_text(json.dumps(obj))
+    print(json.dumps(counts, indent=1))
+
+
+def _claim_search(a: argparse.Namespace) -> None:
+    from .adapters.claims import PaperDirectories
+    from .adapters.neurostore import JsonLines
+    from .application.claim_search import ClaimSearch
+    d = Path(a.targets)
+    inventory = JsonTaskInventory(a.inventory)
+    with JsonLines(a.out) as sink:
+        summary = ClaimSearch(PaperDirectories(a.papers), inventory, inventory.tasks(), sink).run(
+            read_json(d / "targets.json"), read_json(d / "dictionary.json"), read_json(d / "terms.json"), a.workers)
+    Path(a.out + ".summary.json").write_text(json.dumps(summary, indent=1))
     print(json.dumps(summary, indent=1))
 
 
@@ -94,13 +163,12 @@ def main(argv: list[str] | None = None) -> None:
     sub = p.add_subparsers(required=True)
     e = sub.add_parser("export-release", help="write the release tables of a corpus")
     e.add_argument("--corpus-dir", default="."); e.add_argument("--corpus", required=True)
-    e.add_argument("--hub-dir", required=True, help="directory with hub.json and corpus_assign.json")
-    e.add_argument("--sources", required=True, help="each analysis's concept source (constructs file)")
+    e.add_argument("--identities", required=True, help="export-contrasts' OUT.identities.jsonl")
+    e.add_argument("--constructs", required=True, help="pool-constructs' analysis_constructs.json")
     e.add_argument("--cogat", required=True, help="Cognitive Atlas concept dump")
     e.add_argument("--inventory", required=True, help="task inventory JSON")
     e.add_argument("--connect", help="add-only kind-of proposals (cogat_connect.json)")
-    e.add_argument("--proposals", nargs="*", default=[], help="audit proposals files, round 1 first")
-    e.add_argument("--legacy-root", required=True, help="the repository's legacy/ directory")
+    e.add_argument("--proposals", nargs="*", default=[], help="audit proposals files (their edge removals)")
     e.add_argument("--out", required=True); e.set_defaults(func=_export_release)
     x = sub.add_parser("apply-audit", help="apply an audit round's agreed changes to a corpus")
     x.add_argument("--corpus-dir", default="."); x.add_argument("--corpus-in", required=True); x.add_argument("--corpus-out", required=True)
@@ -127,8 +195,45 @@ def main(argv: list[str] | None = None) -> None:
     q = sub.add_parser("pool-constructs", help="constructs per exported analysis: carried, pooled by identity (gated), task")
     q.add_argument("--corpus-dir", default="."); q.add_argument("--corpus", required=True, help="corpus with the task constructs")
     q.add_argument("--identities", required=True, help="export-contrasts' OUT.identities.jsonl")
-    q.add_argument("--carried", required=True, help="carry-over's carried.json"); q.add_argument("--out", required=True)
+    q.add_argument("--carried", required=True, help="carry-over's carried.json")
+    q.add_argument("--claims", required=True, help="the literature claims: claim-search ITEMS.jsonl:STANCE.json (ft_stance.py apply)")
+    q.add_argument("--out", required=True)
     q.set_defaults(func=_pool_constructs)
+    m = sub.add_parser("contrast-modality", help="each exported analysis's modalities and material, for add_modality.py")
+    m.add_argument("--identities", required=True, help="export-contrasts' OUT.identities.jsonl")
+    m.add_argument("--out", required=True, help="contrast_modality.json"); m.set_defaults(func=_contrast_modality)
+    y = sub.add_parser("apply-constructs", help="pool-constructs' constructs as the corpus's construct authors")
+    y.add_argument("--corpus-dir", default="."); y.add_argument("--corpus-in", required=True); y.add_argument("--corpus-out", required=True)
+    y.add_argument("--constructs", required=True, help="pool-constructs' analysis_constructs.json"); y.set_defaults(func=_apply_constructs)
+    b = sub.add_parser("bench-constructs", help="score the construct sources on the carried analyses, leaving each paper out")
+    b.add_argument("--corpus-dir", default="."); b.add_argument("--corpus", required=True, help="the release corpus (corpus_w_B.json)")
+    b.add_argument("--identities", required=True, help="export-contrasts' OUT.identities.jsonl")
+    b.add_argument("--carried", required=True, help="carry-over's carried.json")
+    b.add_argument("--tiers", required=True, help="the release's constructs per analysis with their tier (contrast_constructs_phase.json)")
+    b.add_argument("--hub-dir", required=True, help="the release's hub (hub.json, corpus_assign.json)")
+    b.add_argument("--legacy-root", required=True, help="the repository's legacy/ directory")
+    b.add_argument("--inventory", required=True, help="task inventory JSON (task families)")
+    b.add_argument("--claims", nargs="*", default=[], help="claims sources as NAME=ITEMS.jsonl:STANCE.json")
+    b.add_argument("--catalog", help="the ns-pond catalog.sqlite (read-only), to leave a claim's paper out")
+    b.add_argument("--reps", type=int, default=1000, help="bootstrap resamples of papers")
+    b.add_argument("--out", required=True); b.set_defaults(func=_bench_constructs)
+    t = sub.add_parser("claim-targets", help="the claims search's targets and per-stem dictionary, from the records")
+    t.add_argument("--records", required=True, help="the migration's records directory (index.jsonl, blobs/)")
+    t.add_argument("--catalog", required=True, help="the ns-pond catalog.sqlite (read-only): articles to papers")
+    t.add_argument("--imaging", required=True, help="the imaging papers' text directory (ns_<article>.json)")
+    t.add_argument("--inventory", required=True, help="task inventory JSON (task stems)")
+    t.add_argument("--corpus-dir", default="."); t.add_argument("--corpus", required=True, help="corpus whose concept nodes terms may name")
+    t.add_argument("--strings", required=True, help="vocab/string_to_entries.json")
+    t.add_argument("--taxonomy", required=True, help="the construct taxonomy (taxonomy.json)")
+    t.add_argument("--normalize", required=True, help="cogat_normalize.json"); t.add_argument("--overrides", required=True, help="cogat_overrides.json")
+    t.add_argument("--workers", type=int, default=16); t.add_argument("--out", required=True, help="directory")
+    t.set_defaults(func=_claim_targets)
+    w = sub.add_parser("claim-search", help="stance items: sentences naming a paper's own conditions and a construct")
+    w.add_argument("--papers", nargs="+", required=True, help="paper text directories")
+    w.add_argument("--targets", required=True, help="claim-targets' output directory")
+    w.add_argument("--inventory", required=True, help="task inventory JSON (stems, names, patterns)")
+    w.add_argument("--workers", type=int, default=16); w.add_argument("--out", required=True, help="items JSON lines")
+    w.set_defaults(func=_claim_search)
     k = sub.add_parser("check-features", help="Neurostore's feature code on its own stored records vs its stored features")
     k.add_argument("--records", required=True, help="sql/feature_parity.sql output (JSON lines)"); k.set_defaults(func=_check_features)
     a = p.parse_args(argv)

@@ -1,11 +1,13 @@
-"""Use case: every exported analysis's constructs, by the author rule, the carried evidence and the pools gated against
-the task fallback (docs/V4_CONTRASTS.md §3-4).
+"""Use case: every exported analysis's constructs, by the author rule, the carried evidence, and the levels gated
+against the task fallback (docs/V4_CONTRASTS.md §3-5).
 
 Analyses are the export's identity records. The author rule (`domain/authors.py`) says what an analysis takes:
 - the task's constructs, or the deactivation author, by its kind and direction;
-- for the rest, the most specific source (`domain/pooling.py`): its own carried constructs, its identity's pool, its
-  task's constructs.
-Pools are built only for plain comparisons, over papers the release carried, and used only where the gate passes.
+- for the rest, the first source that has some, in the order the benchmark measured: its own carried constructs, its
+  identity's pool, the coarse level (the same task and compared conditions, any held), the literature claims about
+  the compared conditions, its task's constructs.
+Levels are built only for plain comparisons, from papers the release carried and from literature claims, and each is
+used for an identity only where its gate passes (or the identity has no carried analysis to gate it with).
 Analyses the rule leaves out are listed with the reason. A carried analysis whose contrast was not exported under its
 id (not exported, or split into several contrasts) is counted.
 """
@@ -13,11 +15,13 @@ from __future__ import annotations
 
 import collections
 import json
-from typing import Any, Iterable, Mapping
+from typing import Any, Iterable, Mapping, Sequence
 
 from ..domain.authors import DEACTIVATION, OWN, TASK, author_rule
 from ..domain.contrast_identity import ContrastIdentity
-from ..domain.pooling import MIN_PAPERS, Carried, gate, own_source, pool, task_constructs, votes
+from ..domain.claims import Credit, claims_level
+from ..domain.pooling import (MIN_PAPERS, Carried, coarse_level, gate, gated, own_source, pool, task_constructs,
+                              votes)
 from ..ports.stores import CorpusRepository, TableSink
 
 
@@ -26,15 +30,22 @@ def _pool_key(identity: ContrastIdentity) -> str:
     return json.dumps([sorted(task), sorted(positive), sorted(negative), sorted(held)])
 
 
+#: the literature claims' pooling, tuned on the benchmark's tuning half (docs/V4_CONTRASTS.md §5): a construct credited
+#: at p >= 0.5 in 1 article (2 when only to the reversed comparison), every such construct
+CLAIM_P, CLAIM_ARTICLES, CLAIM_TOP = 0.5, 1, None
+
+
 class PoolConstructs:
     def __init__(self, corpus: CorpusRepository, sink: TableSink):
         self.corpus, self.sink = corpus, sink
 
     def run(self, corpus_name: str, identities: Iterable[Mapping[str, Any]],
-            carried: Mapping[str, Mapping[str, Any]]) -> dict[str, Any]:
+            carried: Mapping[str, Mapping[str, Any]], claims: Sequence[Credit]) -> dict[str, Any]:
+        """`claims`: the literature claims' credits, keyed by (task, positive, negative)"""
         parents = self.corpus.load(corpus_name).parents
         records = list(identities)
         members: dict[str, list[Carried]] = collections.defaultdict(list)
+        by_identity: dict[tuple, list[Carried]] = collections.defaultdict(list)
         keyed: dict[str, ContrastIdentity] = {}
         for r in records:
             ident = ContrastIdentity.from_dict(r["identity"])
@@ -43,7 +54,12 @@ class PoolConstructs:
                 keyed[key] = ident
                 own = frozenset(carried.get(r["analysis"], {}).get("constructs", ()))
                 if own:
-                    members[key].append(Carried(r["analysis"], r["paper"], own, task_constructs(parents, r["tasks"])))
+                    m = Carried(r["analysis"], r["paper"], own, task_constructs(parents, r["tasks"]))
+                    members[key].append(m)
+                    by_identity[ident.key("pool")].append(m)
+        coarse = gated(coarse_level(by_identity), by_identity, parents, unscored_passes=True)
+        literature = gated(claims_level(claims, CLAIM_P, CLAIM_ARTICLES, CLAIM_TOP, lambda k: k[:3]), by_identity, parents,
+                           unscored_passes=True)
         pools: dict[str, dict[str, Any]] = {}
         admitted: dict[str, frozenset[str]] = {}
         for key, ms in sorted(members.items()):
@@ -71,9 +87,12 @@ class PoolConstructs:
                 constructs, source = task, TASK if task else "none"
             else:
                 ident = ContrastIdentity.from_dict(r["identity"])
-                shared = admitted.get(_pool_key(ident), frozenset()) if ident.poolable else frozenset()
+                key = ident.key("pool")
+                levels = [("pool", admitted.get(_pool_key(ident), frozenset())),
+                          ("coarse", coarse(key, frozenset()) or frozenset()),
+                          ("claims", literature(key, frozenset()) or frozenset())] if ident.poolable else []
                 own = frozenset(carried.get(r["analysis"], {}).get("constructs", ()))
-                constructs, source = own_source(own, shared, task)
+                constructs, source = own_source(own, levels, task)
             out[r["analysis"]] = {"paper": r["paper"], "rule": rule, "reason": "", "constructs": sorted(constructs),
                                   "source": source}
             counts[f"{rule}: {source}"] += 1

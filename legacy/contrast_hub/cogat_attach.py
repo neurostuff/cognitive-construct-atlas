@@ -91,6 +91,8 @@ def apply():
                     return True
         return False
     for node, v in A.items():
+        if node not in P:                             # judged for an earlier corpus, absent from this one
+            n["node not in corpus"] += 1; continue
         p = over.get(node[2:], v["parent"])
         if not p:
             n["top level"] += 1; continue

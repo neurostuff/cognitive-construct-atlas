@@ -28,6 +28,11 @@ FEATURE_COLUMNS = ("task_ids", "task_family_ids", "has_healthy", "has_patients",
                    "effect_kind", "is_meta_analysis", "contrast_positive", "contrast_negative", "contrast_key_ids")
 
 
+#: the modality columns the corpus's modality and material authors read (the analysis's tasks' `stimulus_modality` and
+#: `response_modality`); the tasks' stimuli text is read from the features' display as `stimuli`
+MODALITY_COLUMNS = ("stimulus_modalities", "response_modalities")
+
+
 #: the columns the contrast identity and the author rule read (neurostuff/neurostore#1978; `contrast_direction` is
 #: study_schema's, in the key since study_schema#66)
 IDENTITY_COLUMNS = ("contrast_kind", "contrast_direction", "contrast_positive_facets", "contrast_negative_facets",

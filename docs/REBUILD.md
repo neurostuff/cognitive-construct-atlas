@@ -1,191 +1,264 @@
 # Rebuilding the atlas after the labels change
 
 How to rebuild the atlas when ns-pond re-normalizes the corpus: new task labels, new health readings, new contrast
-sides. The steps run in order; each lists its command, what it reads and writes, how long it takes, and the check
-that must pass before the next step. Status: **package** (a `construct-atlas` command, tested), **legacy** (a script
-in `legacy/`, run as it was for the current release), **to build** (designed here, not yet code).
+sides. The whole build is one command, `scripts/rebuild_atlas.sh`; the steps below are its steps, in order, each with
+what it reads and writes and the check that must pass before the next. Publishing (step 8) is not in it.
 
-First full use: 2026-11-28, after the task-design-v4 normalize of the ns-pond catalog (71,106 papers). The numbers
-quoted below are from that run (beast `/data2/james/atlas-catalog-20261128/`).
+The numbers quoted are from the 2026-11-29 shakedown (beast `/data2/james/atlas-catalog-20261128/build-v4b/`, records
+migrated to v4b, the export of 58,813 contrasts), against the release corpus `corpus_w_B.json` (27,905 analyses). The
+shakedown ran every step; its fits were cut to 6 seeds and 2 bootstraps (step 6). The final run follows the same
+commands once every contrast is normalized and connected to constructs (James, 2026-11-29).
 
 ## Rules that hold throughout
 
 - Production Neurostore is read in read-only transactions only. Nothing here writes to Neurostore or to the ns-pond
-  catalog (opened `mode=ro`).
-- beast's GPUs are shared. Before a GPU step, ask the session holding them (in 2026-11: the MeSH ingest's
-  `YIELD-GPUS` file in `/data2/james/mesh-epmc-ingest-20261128/`, then wait for `YIELDED`); tell it when done.
-- Claude or Codex runs (paper readings, attribution) and TACC jobs cost money: James approves each run.
-- Every step writes into a new dated work directory. The previous release's files are inputs, never overwritten.
+  catalog (opened `mode=ro`). Step 7 reads analysis names from Neurostore's public API (cached).
+- beast's GPUs are shared. Before a GPU step, check `nvidia-smi` and the tail of `~/GPU_NOTES.md`; a session holding
+  them (in 2026-11: the MeSH ingest, `/data2/james/mesh-epmc-ingest-20261128/YIELD-GPUS`, then wait for `YIELDED`)
+  yields to the atlas. The GPU steps log their start and end in `~/GPU_NOTES.md`.
+- Claude or Codex runs and TACC jobs cost money: James approves each run. Nothing in the script makes one.
+- Every build writes into a new directory. The previous release's files are inputs, never overwritten.
 
-## 1. Contrast export (package)
-
-Which analyses enter the atlas, with their task labels, peaks and contrast identities. Peaks and roles come from
-production Neurostore (from the coordinate parse, which re-normalizing does not change): every analysis with peaks in
-the paper's current pipeline study. Features (task labels, health, scope, measure, effect kind, the contrast kind and
-facets) and, where production has no outcome, the outcome of a result analysis come from the paper's current record,
-computed by Neurostore's own `record_features`; record keys follow the upload's revision maps. The export is what
-production will hold once the records are uploaded.
+## The command
 
 ```bash
-scripts/export_peaks.sh peaks.tsv                  # production, read-only: sql/peaks.sql
-scripts/export_peaks.sh keys.tsv analysis_keys     # sql/analysis_keys.sql, for step 4
-construct-atlas export-contrasts --peaks peaks.tsv --catalog /data/alejandro/projects/ns-pond/catalog/catalog.sqlite \
-    --inventory legacy/contrast_hub/task_inventory_v3_9e96082b.json --rule unstated-is-healthy --out export.tsv
-    # ~2 min on beast. Writes export.tsv, export.tsv.identities.jsonl, export.tsv.summary.json
+ssh beast-proxy
+cd /data2/james/atlas-catalog-20261128            # or the new export's directory
+git -C ~/cognitive-construct-atlas archive HEAD src legacy inputs scripts | (mkdir -p BUILD/code && tar -x -C BUILD/code)
+setsid nohup flock -n BUILD/build.lock BUILD/code/scripts/rebuild_atlas.sh BUILD > BUILD/build.out 2>&1 < /dev/null & disown
 ```
 
-- **Records:** by default the catalog's current `normalize` records. `--records DIR` reads the migration's records instead
-  (`DIR/index.jsonl`, one line per article with its `blob`, and `DIR/blobs/xx/<blob>.json.gz`; an article with a null
-  blob has no record). The catalog is still read, for the paper-to-article links and the revision maps.
+`rebuild_atlas.sh BUILD [LAST_STEP]` skips a step whose output exists, so a rerun resumes where it stopped, and stops
+after LAST_STEP. Each step logs to `BUILD/logs/<step>.log`. Inputs are environment variables with the 2026-11-29
+values as defaults:
+
+| variable | default | what |
+|---|---|---|
+| `RECORDS` | `$ATLAS_INPUTS/records-v4b` | the migrated records (`index.jsonl`, `blobs/`); for the final run, records-v4c |
+| `PEAKS` | `$ATLAS_INPUTS/peaks_any.tsv` | every analysis with peaks in each paper's current study: `scripts/export_peaks.sh peaks.tsv` (production, read-only, `sql/peaks.sql`) |
+| `KEYS` | `$ATLAS_INPUTS/b_keys.tsv` | the release corpus's analyses' record keys: `scripts/export_peaks.sh keys.tsv analysis_keys` |
+| `CATALOG` | `/data/alejandro/projects/ns-pond/catalog/catalog.sqlite` | paper-to-article links, revision maps (read-only) |
+| `INVENTORY` | `$ATLAS_INPUTS/claims-bench/inventory.json` | the task inventory (stems, families) |
+| `RELEASE_CORPUS` | `$PILOT/atm/corpus_w_B.json` | the previous release's corpus |
+| `OLD_PASS` | `$PILOT/vocab/backup-20261128/task_constructs_pass.json` | the claims catalog the release was built on |
+| `PILOT` | `/data2/james/construct-claims/work/pilot-results` | the release's legacy working directory, read only (vocabularies, judgements, audits, the fit and map scripts) |
+
+The Python environments are `NSPY` (Neurostore's backend with the record features, `venv-ns-1978`), `TNPY` (NiMARE and
+torch, `cbmr-gpu`), `CCPY` (the claims vocabulary, `venv-cc`) and `STPY` (torch on cu128 for the stance model).
+
+For the final run on a new export: refresh `PEAKS` (the revision re-uploads change analysis ids), set `RECORDS` to the
+new migration, and use a new `BUILD`.
+
+## 1. Contrast export (`export_contrasts`, ~5 min)
+
+```bash
+construct-atlas export-contrasts --peaks $PEAKS --catalog $CATALOG --records $RECORDS --inventory $INVENTORY \
+    --rule unstated-is-healthy --out export/export.tsv
+```
+
+Which analyses enter the atlas, with their task labels, peaks and identities. Peaks and roles come from production
+(every analysis with peaks in the paper's current pipeline study); features come from the paper's record, computed by
+Neurostore's own `record_features` (neurostuff/neurostore#1978's columns), as production will hold them once the
+records are uploaded. Writes `export/export.tsv` (one row per peak, no header), `export.tsv.identities.jsonl` and
+`export.tsv.summary.json`.
+
 - **Contrasts:** an analysis whose coordinate sets belong to several record analyses is several contrasts with the same
-  peaks (5.5% of analyses): each is exported under the document id `<analysis id>#<record analysis id>`; an analysis
-  with one keeps its id. The selection takes the record's `contrast_kind` `condition_vs_condition`,
-  `condition_vs_baseline` and `main_effect` (Neurostore's `effect_kind` is gone at #1978); the export's effect column
-  says `simple_effect` for `main_effect`, `contrast` for the others.
-- **Revisions:** Neurostore's `record_features` follows the uploaded parse's revision verdicts. They are read from the
-  catalog's `upload` artifacts (the blob is the uploaded coordinate parse, with `revision_of` and
-  `verdicts: [{key, verdict, replaced_by}]`) for the chain from the parse the record read to the current one. The blob
-  holds only the last step: the two papers with an earlier step are listed in the summary.
-- **Identities file:** one JSON line per exported analysis: `analysis` (the document id), `neurostore_analysis`, `record_analysis`, `paper`, `tasks`, `kind`, `direction`,
-  `identity` (`task` as inventory stems, `positive`, `negative`, `held`, `material`, `frame`), `poolable`, `material`.
-  It reads Neurostore's #1978 columns (`task_ids`, `contrast_kind`, `contrast_positive_facets`,
-  `contrast_negative_facets`, `contrast_held_facets`) and `contrast_direction` (study_schema's values: `task>baseline`, `baseline>task`, `patients>controls`, `controls>patients`, `positive`, `negative`, `none`); with a Neurostore that lacks them (the
-  release, v0.26) every analysis has no kind and step 4 leaves it out.
-- **Environment:** `export-contrasts` imports Neurostore's backend. Make a venv with the Neurostore that has the
-  record features (`uv venv -p 3.14 venv-ns && VIRTUAL_ENV=venv-ns uv pip install -e <neurostore>/store/backend -e .`).
-  Its config needs `CACHE_REDIS_URL` set at import; the adapter sets a dummy value.
-- **Health rule:** `unstated-is-healthy` (James, 2026-11-28) also keeps analyses whose groups state no health;
-  `healthy-only` is the original export's rule.
-- **2026-11-29 run** (release Neurostore's features, before #1978): 52,228 contrasts, byte-identical to the prototype's
-  recovered export (`export_recovered_unstated-is-healthy.tsv`); 30 matched through a revision map, 19,274 with the
-  record's outcome.
-- **Checks:**
-  - Parity of the feature code, before the export: recompute production's features from production's own stored
-    records for a random sample of papers; every column must match, or the command exits non-zero.
-    2026-11-28: 300 papers, 957 analyses, 0 differences.
+  peaks, exported as `<analysis id>#<record analysis id>`. The selection takes the record's `contrast_kind`
+  `condition_vs_condition`, `condition_vs_baseline` and `main_effect`.
+- **Identities file:** one line per contrast: `analysis`, `neurostore_analysis`, `record_analysis`, `paper`, `tasks`,
+  `kind`, `direction` (study_schema's values), `identity` (`task` as inventory stems, `positive`, `negative`, `held`,
+  `material`, `frame`), `poolable`, `material`, and `modality` (the analysis's tasks' stimulus and response modalities
+  and their stimuli text, for the modality authors).
+- **Revisions:** record keys follow the upload's revision verdicts in the catalog's `upload` artifacts.
+- **Health rule:** `unstated-is-healthy` (James, 2026-11-28): an analysis whose groups state no health counts as healthy.
+- **Check:** the feature code's parity with production, before an export on a new Neurostore:
 
-    ```bash
-    ssh -o BatchMode=yes neurostore.org "cd /var/www/store/store && docker compose exec -T store-pgsql17 psql -U postgres -d neurostore -At -v ON_ERROR_STOP=1" \
-        < sql/feature_parity.sql | grep -v -E '^(BEGIN|ROLLBACK)$' > feature_parity.jsonl
-    construct-atlas check-features --records feature_parity.jsonl
-    ```
-  - Read the summary: papers with a record, peaks left out and why (no record for the paper; the record does not name
-    the analysis; not a significant effect; not selected), contrasts with the
-    record's outcome.
-  - Against the previous release: step 4's carry-over counts, and why the rest do not reach the export
-    (`why_lost.py`, `why_succ.py` in the 2026-11-28 work directory). A loss that is not explained by the new labels is
-    a bug to fix before going on.
+  ```bash
+  ssh -o BatchMode=yes neurostore.org "cd /var/www/store/store && docker compose exec -T store-pgsql17 psql -U postgres -d neurostore -At -v ON_ERROR_STOP=1" \
+      < sql/feature_parity.sql | grep -v -E '^(BEGIN|ROLLBACK)$' > feature_parity.jsonl
+  construct-atlas check-features --records feature_parity.jsonl
+  ```
+  2026-11-28: 300 papers, 957 analyses, 0 differences. Then read the summary: papers with a record, peaks left out and
+  why.
+- **Shakedown:** 58,813 contrasts in 15,469 papers, 25,921 with the record's outcome; `export.tsv` byte-identical to
+  the earlier v4b export.
 
-## 2. Base corpus (legacy: task-networks)
+## 2. Carry-over (`carry`, ~5 min)
 
 ```bash
-PY=/data/james/vbm-meta-20261108/cbmr-gpu/bin/python
-PYTHONPATH=/data/james/agents/dev/task-networks-repro/repo/src $PY -m task_networks build export.tsv corpus.json
+construct-atlas carry-over --corpus-dir $PILOT/atm --corpus corpus_w_B.json --peaks $PEAKS --keys $KEYS --catalog $CATALOG --out carry
 ```
 
-Documents are contrasts, authors their task labels plus the shared-pattern author. A label in fewer than 10 papers
-(`--min-papers`), rest, and labels of the pseudo-task and animal-behaviour families are not authors; a contrast left
-with no label is dropped, and so is a duplicate analysis within a paper (same rounded peaks, labels and sides). Check:
-the contrast and paper counts in `stats` against step 1.
+Traces every analysis of the release corpus to its current analysis (same id; same key in the paper's current study;
+the upload's revision maps; the same rounded peak set; each only when it names exactly one analysis) and carries its
+constructs: the release corpus's concept authors, which already hold the phase readings and the audits' concept
+changes. Writes `carry/carried.json`, `carry/carry_map.json`, `carry/carry_over.summary.json`.
 
-## 3. Task constructs and the hierarchy (legacy)
+- **Shakedown:** 25,013 of 27,905 carried (same id 19,187, revision map 5,400, same peaks 391, same key 35); 2,192 have
+  no successor, 110 several with the same peaks, 590 fold onto a successor another analysis already carried. The map's
+  targets are identical to the prototype's `carry_map.json`.
 
-From `pilot-results/` on beast (`/data2/james/construct-claims/work/pilot-results`):
+## 3. Literature claims (`claim_targets`, `claim_search`, `claim_stance`; CPU ~3 min, then GPU ~30 min)
 
 ```bash
-python code/build_construct_corpus.py corpus.json corpus_constructs.json both 1
-MATERIAL=1 python code/add_modality.py corpus_constructs.json corpus_constructs_mat.json
+construct-atlas claim-targets --records $RECORDS --catalog $CATALOG --imaging $PILOT/imaging_papers --inventory $INVENTORY \
+    --corpus-dir $PILOT/atm --corpus corpus_w_B.json --strings $PILOT/vocab/string_to_entries.json \
+    --taxonomy $PILOT/atm/artifact_data_v2/taxonomy.json --normalize $PILOT/atm/cogat_normalize.json \
+    --overrides $PILOT/atm/cogat_overrides.json --workers 16 --out claims
+construct-atlas claim-search --papers $PILOT/corpus_papers --targets claims --inventory $INVENTORY --workers 32 --out claims/items_lit.jsonl
+CUDA_VISIBLE_DEVICES=$STANCE_GPU python legacy/contrast_hub/ft_stance.py apply claims/items_lit.jsonl \
+    $PILOT/contrast_hub/v7/stance_ft_model claims/lit_pred.json
 ```
 
-- A task's constructs come from the construct-claim catalog (`vocab/task_constructs_pass.json`, 313 tasks on
-  2026-11-28). Category tasks that are never searched by name are hand-mapped in `vocab/category_constructs.json`.
-- **Check before going on:** list the corpus's tasks with no construct (`construct_build.tasks_with_constructs` vs
-  `tasks`). A new label from the normalizer with no entry needs claims (the claim chain, `code/chain_increment.sh`,
-  GPU) or a hand mapping that James approves. On 2026-11-28 the new sense tasks (touch, gustatory, olfactory,
-  visceral, acupuncture) and the widened pain task needed hand mappings.
+`claim-targets` reads each record's plain comparisons and builds a per-stem dictionary of condition names (a name kept
+for a stem when one atom set has more than half its uses, in 2+ papers); `claim-search` finds sentences of the
+literature papers naming two of a target task's conditions and a construct term (one of the release corpus's concept
+nodes); the fine-tuned DeBERTa stance model (no retrain) credits the construct to the comparison or its reverse. The
+result is keyed by `(stem, compared)`. Design and measurements: docs/V4_CONTRASTS.md §5.
 
-## 4. Contrast-level construct authors (package; design in V4_CONTRASTS.md)
+- **Shakedown:** targets for 5,521 imaging articles, 196 stems, 5,784 dictionary names; 213,121 items from 267,033
+  literature papers (58.7M sentences). Both are the claims benchmark's, record for record (files are written in worker
+  order, so compare them as sets).
 
-Corpus B gives a condition comparison its own constructs, not its task's. The contrast's identity and kind come from the
-record (task-design-v4), not from the contrast hub. Three commands; the author rule is applied by the third.
+## 4. Benchmark (`bench`, ~20 min)
 
-1. **Identity** (step 1's identities file): `(task, compared, held)` with the material kept apart; only plain
-   comparisons (`condition_vs_condition`) are pooled (`domain/contrast_identity.py`).
-2. **Carry-over per analysis:**
+```bash
+construct-atlas bench-constructs --corpus-dir $PILOT/atm --corpus corpus_w_B.json --identities export/export.tsv.identities.jsonl \
+    --carried carry/carried.json --tiers $PILOT/contrast_hub/v7/constructs_dir/contrast_constructs_phase.json \
+    --hub-dir $PILOT/contrast_hub/v7 --legacy-root legacy --inventory $INVENTORY \
+    --claims literature=claims/items_lit.jsonl:claims/lit_pred.json --catalog $CATALOG --out bench
+```
 
-   ```bash
-   construct-atlas carry-over --corpus-dir ATM --corpus corpus_w_B.json --peaks peaks.tsv --keys keys.tsv \
-       --catalog CATALOG.sqlite [--phase PHASE_ATTRIBUTION.json] [--proposals ATM/audit/proposals.json ...] --out carry/
-   ```
+Every construct source scored on the carried analyses whose release constructs were read from the analysis, each
+paper left out, thresholds tuned on one half of the papers and reported on the other. **Check:** each level
+`pool-constructs` uses (identity pool, coarse, literature claims) still beats the task on the held-out half
+(`bench/bench.json`); a level that does not is a design question for James, not a parameter to retune here.
+Shakedown, held-out release score: task 0.200, identity pool 0.209, coarse gated 0.237, pool > coarse > literature
+0.242, as in docs/V4_CONTRASTS.md §5; the build's own stance labels match the benchmark's on 213,116 of 213,121 items
+and give the same constructs per analysis.
 
-   Traces every analysis of the release corpus to its current analysis (same id; same key in the paper's current study;
-   the upload's revision maps; the same rounded peak set; each only when it names exactly one analysis). Writes
-   `carry/carried.json` (successor id: `from`, `how`, `constructs`, `phase`, `audited`), `carry/carry_map.json` (every
-   traced analysis with its successor or none) and `carry/carry_over.summary.json`. The constructs are the corpus's
-   concept authors, which already have the phase readings and the audits' changes applied; `phase` and `audited` flag
-   the analyses that had a phase reading (`--phase`, keys are analysis ids) or an audit verdict (`--proposals`).
-   2026-11-29: 25,013 of 27,905 reach a current analysis (22,114 of them are in the export); 2,192 have no successor and
-   110 several with the same peaks (590 more fold onto a successor another analysis already carried). The traced map
-   is identical to the prototype's `carry_map.json`.
-3. **Constructs per analysis:**
+## 5. Base corpus, task constructs and the hierarchy (`corpus`, `constructs`, `modality`, `normalize`; ~1 min)
 
-   ```bash
-   construct-atlas pool-constructs --corpus-dir CORPUS_DIR --corpus corpus_constructs_mat.json \
-       --identities export.tsv.identities.jsonl --carried carry/carried.json --out constructs/
-   ```
+```bash
+PYTHONPATH=$TASK_NETWORKS python -m task_networks build export/export.tsv corpus.json
+(cd root && python code/build_construct_corpus.py corpus.json corpus_constructs.json both 1)
+construct-atlas contrast-modality --identities export/export.tsv.identities.jsonl --out contrast_modality.json
+MATERIAL=1 python legacy/add_modality.py corpus_constructs.json corpus_constructs_mat.json
+python legacy/contrast_hub/cogat_apply.py corpus_constructs_mat.json cogat_normalize.json $PILOT/atm/cogat_overrides.json corpus_hierarchy.json
+```
 
-   Writes `constructs/analysis_constructs.json` (per exported analysis: `rule`, `constructs`, `source` or the
-   `reason` it is left out), `constructs/pools.json` (every identity carried by 2+ papers, with its pool, the gate's
-   scores and agreement counts, and whether it is used) and `constructs/pool_constructs.summary.json`. The corpus
-   supplies the tasks' constructs and the hierarchy.
+- **Base corpus:** documents are contrasts, authors their task labels plus the shared pattern; a label in fewer than
+  10 papers, rest, and the pseudo-task and animal-behaviour families are not authors; a contrast left with no label is
+  dropped, and so is a contrast with the same rounded peaks, labels and side names as another in its paper (most are
+  record analyses that repeat a contrast). Shakedown: 54,984 contrasts, 15,196 papers, 198 labels, 2,711 duplicates.
+- **Task constructs** (`build_construct_corpus.py`, run in `BUILD/root`, which links `$PILOT/code` and `$PILOT/vocab`
+  except two files):
+  - a task the release's claims catalog (`OLD_PASS`) covers keeps its constructs from it; a task only the current
+    catalog covers takes them from there (25 tasks on 2026-11-29);
+  - `inputs/category_constructs.json`: the hand-mapped category tasks, and the tasks the catalogs give no passing
+    construct but claims name some for (James, 2026-11-29: take them from claims, map each onto an existing construct
+    node, add a construct only when a claim names a new one). Each claim, its node and its evidence is listed under
+    `_claims`: catalog claims in 2+ papers at z >= 2, else literature claims the stance model credits to the task in
+    3+ articles. 2026-11-29: 11 tasks, 30 claims, every one onto an existing node, no new construct. 8 tasks have no
+    claims at all (`_no_claims`) and keep only their family.
+  - Shakedown: 190 tasks, 182 with constructs (release: 134, 114).
+- **Modality:** each contrast's stimulus and response modality and stimulus material, from its record tasks (58,721
+  contrasts with a stimulus modality); `add_modality.py` adds the authors.
+- **Cognitive Atlas normalization of the hierarchy**, before constructs are pooled against the tasks': the release's
+  `cogat_normalize.json` plus `inputs/cogat_normalize_v4.json`, the judgements for the construct nodes it does not
+  cover (2026-11-29, by hand: 170 nodes from tasks new to the corpus; 96 merged into an existing node, 58 kept under
+  one, 16 dropped as not constructs). **Check:** no construct node of a task is left unjudged (list the task parents
+  that are neither in the release corpus nor in the two judgement files).
 
-   By the record's kind and direction (`domain/authors.py`): `condition_vs_baseline` `task>baseline` and `main_effect`
-   `positive` take the task's constructs; `baseline>task` and `main_effect` `negative` the deactivation author;
-   no task, `no_contrast`, a group comparison (`patients>controls`, `controls>patients`), or a baseline or main effect with no task-side or deactivation direction is left out and listed with its reason;
-   every other kind, including `condition_vs_condition`, takes the most specific of: its own carried constructs, its
-   identity's pool, its task's constructs.
+## 6. Constructs per analysis and corpus B (`pool`, `authors`, `corrections`; ~1 min)
 
-   A pool: a construct a strict majority of an identity's carried papers carry (a paper votes for each construct any of
-   its analyses there carries), with at least 2 papers. The gate (`domain/pooling.py`): for each carried analysis,
-   leave its paper out and predict its constructs from the pool of the others and from the task; score each exact (1),
-   parent or child along the hierarchy (0.5) or different (0); an identity's pool is used only when its mean beats the
-   task's. An identity with one paper cannot be scored.
-4. **Candidates** (looser matches: another `held`, another task, superset atoms) are not built: a verifier admits each,
-   and none exists yet.
-5. **Fill, for identities nothing reaches**, each scored on held-out carried identities before use (not built):
-   - claims, no LLM: `legacy/contrast_hub/condition_search.py` over sentences naming the identity's conditions
-     (targets from the record's condition names and atoms), the fine-tuned DeBERTa stance classifier
-     (`contrast_hub/v7/stance_ft_model`, no retrain needed), `cond_pool.py` across papers;
-   - Claude attribution per identity, one reading for all its analyses (James approves the run).
+```bash
+construct-atlas pool-constructs --corpus-dir . --corpus corpus_hierarchy.json --identities export/export.tsv.identities.jsonl \
+    --carried carry/carried.json --claims claims/items_lit.jsonl:claims/lit_pred.json --out constructs
+construct-atlas apply-constructs --corpus-dir . --corpus-in corpus_hierarchy.json --corpus-out corpus_authors.json \
+    --constructs constructs/analysis_constructs.json
+python legacy/contrast_hub/cogat_attach.py apply corpus_authors.json $PILOT/atm/cogat_attach.json $PILOT/atm/cogat_attach_overrides.json corpus_attached.json
+python legacy/contrast_hub/cogat_connect.py apply corpus_attached.json $PILOT/atm/cogat_connect.json corpus_connected.json
+construct-atlas apply-audit --corpus-dir . --corpus-in corpus_connected.json --corpus-out corpus_audit1.json \
+    --proposals $PILOT/atm/audit/proposals.json --moves $PILOT/atm/audit/task_moves.json --edges
+construct-atlas apply-audit --corpus-dir . --corpus-in corpus_audit1.json --corpus-out corpus_w_B.json \
+    --proposals $PILOT/atm/audit/proposals2.json --moves $PILOT/atm/audit/task_moves2.json --edges
+python $PILOT/code/contrast_hub/fold_duplicates.py corpus_w_B.json corpus_w_B_release.json
+```
 
-Retired with the hub: signatures and lexicon, `corpus_assign.json`, `key_coverage.py`, the NuExtract3 contrast
-normalizer (`ft_v2`): task-design-v4 does their work on the v3 vocabulary.
+**The author rule** (`domain/authors.py`, docs/V4_CONTRASTS.md §3), by the record's kind and direction:
+`condition_vs_baseline` and `main_effect` take the task's constructs, unless they are `baseline>task` or `negative`,
+which take the deactivation author (no direction stated counts as the task side, James 2026-11-29); no task,
+`no_contrast` or a group comparison is left out and leaves the corpus; every other kind, including
+`condition_vs_condition`, takes the first of: its own carried constructs, its identity's pool, the coarse level (same
+task and compared conditions, any held), the literature claims about its compared conditions, its task's constructs.
+Each level is gated per identity against the task (leave-one-paper-out). `constructs/analysis_constructs.json` records
+each analysis's `rule` and `source`; `constructs/pools.json` every identity carried by 2+ papers.
 
-## 5. Corrections (legacy, applied in this order)
+**Corrections.** The release's judgements are applied to the new hierarchy: Cognitive Atlas attachments of parentless
+nodes and the add-only connections, then each audit round's task moves and edge removals. The audits' concept changes
+and the phase readings are not re-applied: they reach the analyses through carry-over, which carries the release's
+corrected constructs (re-applying them would undo the later audit on the analyses both touched). `task_overrides.json`
+has been empty since 2026-11-13 and is not a step. The fold writes the copy the maps are built on (duplicate nodes
+hung under their twins; documents and node order unchanged, so the fits apply to it).
 
-1. `within_corpus.py` keeps only within-task condition comparisons (the sample).
-2. `cogat_apply.py` normalizes construct nodes onto the Cognitive Atlas (`cogat_normalize.json`, `cogat_overrides.json`).
-3. Attachment and connection judgements (`cogat_attach.json`, `cogat_connect.json`).
-4. Phase constructs (`phase_apply.py`), task overrides (`task_overrides.py`).
-5. Audits: `construct-atlas apply-audit` (package) with each round's proposals and task moves.
-6. `fold_duplicates.py` folds duplicate construct nodes under their twins (the release corpus).
+- **Shakedown, constructs per exported contrast (58,813):** own rule 43,265: carried 16,418, identity pool 1,228,
+  coarse 2,087, literature claims 950, task 21,401, none 1,181; task rule 14,264: task 13,283, none 981; deactivation
+  1,284; left out 0. With the earlier rule the 3,648 `main_effect` and direction-less baseline contrasts were left out.
+  Own-rule contrasts with no contrast-specific constructs (task or none): 22,582 in 14,450 identities (18,987 of them
+  plain comparisons, in 12,430 identities).
+- **Shakedown, corpus B:** 54,984 analyses in 15,196 papers (release 27,905 in 8,574); construct authors per analysis
+  3.51 (2.53), 52,621 with one (27,115), deactivation author on 1,167 (695); 1,350 nodes (1,268), 1,041 construct
+  nodes (1,015): 983 shared with the release, 58 new (narrower nodes from the v4 judgements), 32 gone; 962 of the
+  shared nodes have the release's parents. Attachment 451, connections 342 edges added; audits: 78 provisional tasks
+  added, 27 analyses moved (the release moved 602: the v4 labels already file most of those papers elsewhere), 19
+  edges removed. 14 duplicates folded.
+- **Check:** used construct nodes with no parent (shakedown 96, release 91) and the parent differences on shared nodes
+  (21) are listed before fitting.
 
-The corpus records each step under its own key (`construct_build`, `construct_authors`, `cogat_normalization`,
-`within_task`, `attach`, `connect`, `task_overrides`, `phase_constructs`, `audit`): read them to see how a corpus was
-made.
+## 7. Fits (`fits`, GPU)
 
-## 6. Fits (legacy, GPU)
+`gibbs_init.py fit corpus_w_B.json 30 OUT SEED 1000 [RESAMPLE]`: K = 30 (James, 2026-11-13), 100 Gibbs-initialized
+seeds (100-199) and 50 paper bootstraps (seeds 500-549, resamples 0-49), s = 100, `PYTHONHASHSEED=0`. The v4 corpus has
+187M token-author pairs (the release's 77M), which do not fit one 8 GB GPU: each fit runs on a GPU pair
+(`GPU_PAIRS`, default `0,1 2,3`; `GIBBS_DEVICE` lists the devices), one worker per pair, each starting once its GPUs
+are idle. A rerun queues only the fits not yet written.
 
-`pilot-results/atm/queue_w30.sh`: K = 30 (James, 2026-11-13), 100 Gibbs-initialized seeds and 50 paper bootstraps,
-s = 100, 1000 iterations, `PYTHONHASHSEED=0`. About 3 h on beast's four GPUs. Check: the seed-recurrence and
-reliability summary against the previous release (`atm/network_stability.txt`).
+- **Cost:** about 1,250 s per fit on a pair (Gibbs 720 s, EM 160-230 iterations), so the 150 fits take about 26 h on
+  beast's four GPUs (the release's took 850-950 s each on one GPU). The shakedown ran seeds 100-105 and bootstraps
+  0-1 only.
+- **Check:** the ensemble summary of step 8's `construct_maps_ensemble.py` (most typical seed, networks recurring in
+  >= 80% of seeds, construct reliability, seed and bootstrap bands) against the release's (`release_wB30_post2.log`:
+  12 of 30 networks recurring, reliability median 0.862, bootstrap band median width 4.344). Shakedown, on its 6 seeds
+  and 2 bootstraps: 13 of 30 recurring, reliability median 0.862 (>= 0.8 for 73%, release 76%), enrichment median
+  0.599 (0.610); its bands are not comparable with so few fits.
 
-## 7. Maps, page data and release tables
+## 8. Release tables, maps and page data (`release`, `maps`)
 
-`pilot-results/atm/release_wB30_post2.sh` (legacy: construct maps, MKDAChi2, page data, contrast maps, networks,
-analysis listings), then `construct-atlas export-release` (package) for the release tables in `data/`.
+```bash
+construct-atlas export-release --corpus-dir . --corpus corpus_w_B_release.json --identities export/export.tsv.identities.jsonl \
+    --constructs constructs/analysis_constructs.json --cogat legacy/contrast_hub/cogat_concepts.json --inventory $INVENTORY \
+    --connect $PILOT/atm/cogat_connect.json --proposals $PILOT/atm/audit/proposals.json $PILOT/atm/audit/proposals2.json --out tables
+```
 
-## 8. Publish
+then the release's map scripts from `$PILOT/code` on the fits (`maps` in the script): `construct_maps_ensemble.py`
+(construct and task maps, the ensemble summary), `export_taxonomy.py` (MKDAChi2, page data), `export_contrast_maps.py`
+and `contrast_model_maps.py` (maps of every contrast in the release tables with >= 10 analyses from >= 5 papers),
+`export_networks.py`, `export_analyses.py` (analysis listings; names from Neurostore's public API, cached in
+`maps/neurostore_names`, seeded from the release's cache).
+
+- **Release tables** (`tables/`): a contrast is an analysis's task and its identity (`task|positive>negative|held`,
+  labelled `positive > negative (held: ...)`); `analyses.tsv` keeps a split contrast's atlas id
+  (`<id>#<record analysis>`), links its Neurostore analysis, and gives the construct source of step 6. Shakedown:
+  54,984 analyses, 46,819 with a contrast, 30,867 contrasts (release 12,602), 193 tasks of which 8 provisional (218,
+  78), 1,041 concepts, 711 in the Cognitive Atlas (742), 109,019 contrast-concept assertions (35,438).
+- **Maps and page data** (`maps/`, `page_data/`), shakedown: construct maps for 1,041 constructs (release 1,013), task
+  maps for 202 tasks; MKDAChi2 for 1,027 constructs and 194 tasks; contrast maps for 110 of the 30,867 contrasts in 51
+  tasks (release 208 of 12,602 in 73; identities split what the hub's signatures pooled), contrast model reliability
+  median 0.942 (0.948); analysis listings for 54,984 analyses in 15,196 studies, no name missing. ~55 min on CPU.
+- **Check:** `export_analyses.py`'s counts differing from the page's (shakedown: 0 constructs, 0 tasks).
+
+## 9. Publish (James approves)
 
 The site page (`site/`, `gh-pages`), the release tables, and the maps (planned: a Hugging Face dataset). Update any
 numbers quoted elsewhere (the OHBM abstract) from the new release tables.

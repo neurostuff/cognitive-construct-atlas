@@ -1,7 +1,10 @@
 """The release tables: tasks, contrasts, concepts, their relations, and every analysis linked to Neurostore.
 
-Pure: everything it needs arrives as arguments (the corpus, each analysis's contrast assignment and concept source,
-and three lookups given as ports). No text from the papers is put in the tables.
+Pure: everything it needs arrives as arguments (the corpus, each analysis's export identity record and its constructs
+from pool-constructs, and two lookups given as ports). No text from the papers is put in the tables.
+
+A contrast is an analysis's task (its first) and its identity (docs/V4_CONTRASTS.md §2): the conditions each side
+has and the other lacks, and those held fixed. An analysis whose sides compare no condition atoms has none.
 """
 from __future__ import annotations
 
@@ -9,15 +12,17 @@ import collections
 from dataclasses import dataclass, field
 from typing import Any, Iterable, Mapping
 
-from ..ports.catalogs import ConceptRegistry, ContrastCatalog, TaskInventory
+from ..ports.catalogs import ConceptRegistry, TaskInventory
 from .corpus import CONCEPT, Corpus, is_concept, is_task
 
 NS_ANALYSIS = "https://neurostore.org/api/analyses/{}"
 NS_STUDY = "https://neurostore.org/api/base-studies/{}"
 CA_CONCEPT = "https://www.cognitiveatlas.org/concept/id/{}"
-SOURCE = {"claims": "paper claims", "codex": "model attribution", "atlas": "cognitive atlas",
-          "task_contrast": "task claims", "paper": "paper reading", "paper_phase": "paper reading (trial phase)"}
-KIND = {"task_vs_baseline": "task vs baseline", "simple": "simple effect", "condition": "condition comparison"}
+#: pool-constructs' source of an analysis's constructs
+SOURCE = {"carried": "previous release", "pool": "identity pool", "coarse": "compared-conditions pool",
+          "claims": "literature claims", "task": "task", "deactivation": "deactivation", "none": ""}
+KIND = {"condition_vs_condition": "condition comparison", "condition_vs_baseline": "task vs baseline",
+        "main_effect": "simple effect"}
 ADDED = "added 2026-11 (model-proposed, add-only pass)"
 
 
@@ -28,15 +33,25 @@ class Release:
     summary: dict[str, Any] = field(default_factory=dict)
 
 
-def build_release(corpus: Corpus, assignments: Mapping[str, Mapping], sources: Mapping[str, Mapping],
-                  contrasts: ContrastCatalog, concepts: ConceptRegistry, inventory: TaskInventory,
-                  added_edges: Iterable[tuple[str, str]] = (), audited: Iterable[str] = (),
+def contrast_of(identity: Mapping[str, Any]) -> tuple[str, str]:
+    """(key, label) of an identity: `pos+atoms>neg+atoms[|held+atoms]`, `pos, atoms > neg, atoms (held: ...)`; empty
+    when neither side has an atom of its own; a side with none reads `baseline`"""
+    pos, neg, held = (sorted(identity[k]) for k in ("positive", "negative", "held"))
+    if not pos and not neg:
+        return "", ""
+    key = "+".join(pos) + ">" + "+".join(neg) + ("|" + "+".join(held) if held else "")
+    label = f"{', '.join(pos) or 'baseline'} > {', '.join(neg) or 'baseline'}" + (f" (held: {', '.join(held)})" if held else "")
+    return key, label
+
+
+def build_release(corpus: Corpus, identities: Mapping[str, Mapping], constructs: Mapping[str, Mapping],
+                  concepts: ConceptRegistry, inventory: TaskInventory, added_edges: Iterable[tuple[str, str]] = (),
                   removed_edges: Iterable[Mapping[str, str]] = (), corpus_name: str = "") -> Release:
-    """assignments: analysis -> {"hub": contrast key, "sign": 1 | -1}; sources: analysis -> {"tier", "confidence"};
-    added_edges: (child node, parent node) pairs added by the add-only pass; audited: analyses whose concepts the audit
-    set; removed_edges: {"child", "parent", "reason"} the audit removed."""
+    """identities: analysis -> export-contrasts' identity record; constructs: analysis -> pool-constructs' entry;
+    added_edges: (child node, parent node) pairs added by the add-only pass; removed_edges: {"child", "parent", "reason"}
+    the audit removed."""
     P, lab = corpus.parents, corpus.labels
-    added, audited = set(added_edges), set(audited)
+    added = set(added_edges)
     fams = corpus.families()
     rows = []
     c_docs: collections.Counter[str] = collections.Counter()
@@ -49,22 +64,18 @@ def build_release(corpus: Corpus, assignments: Mapping[str, Mapping], sources: M
         tasks = corpus.tasks_of(d)
         cs = [i[2:] for i in corpus.concepts_of(d)]
         t = tasks[0] if tasks else ""
-        a = assignments.get(aid)
-        rev = bool(a) and a.get("sign", 1) < 0
-        cid = ""
-        if a:
-            cid = f"{t}|{a['hub'].split('|', 1)[-1]}" + ("|reversed" if rev else "")
+        r = identities[aid]
+        key, label = contrast_of(r["identity"])
+        cid = f"{t}|{key}" if key else ""
+        if cid:
             if cid not in con:
-                con[cid] = {"task": t, "label": contrasts.label(a["hub"], a.get("sign", 1)), "kind": KIND[contrasts.kind(a["hub"])],
-                            "direction": "reversed" if rev else "forward", "n": 0, "papers": set()}
+                con[cid] = {"task": t, "label": label, "kind": KIND[r["kind"]], "direction": r["direction"], "n": 0,
+                            "papers": set()}
             con[cid]["n"] += 1
             con[cid]["papers"].add(d["group"])
             cc[cid].update(cs)
-        f = sources.get(aid) or {}
-        src = "audit" if aid in audited else SOURCE.get(f.get("tier") or "", "task claims" if cs else "")
-        direction = "deactivation" if "deactivation" in d["ids"] else "reversed" if rev else "forward"
-        rows.append([aid, NS_ANALYSIS.format(aid), d["group"], NS_STUDY.format(d["group"]), t, ";".join(tasks[1:]), cid,
-                     direction, ";".join(cs), src, f.get("confidence") or ""])
+        rows.append([aid, NS_ANALYSIS.format(r["neurostore_analysis"]), d["group"], NS_STUDY.format(d["group"]), t,
+                     ";".join(tasks[1:]), cid, r["direction"], ";".join(cs), SOURCE[constructs[aid]["source"]]])
         for c in cs:
             c_docs[c] += 1
             c_pap[c].add(d["group"])
@@ -74,7 +85,7 @@ def build_release(corpus: Corpus, assignments: Mapping[str, Mapping], sources: M
     R = Release()
     R.tables["analyses"] = (["neurostore_analysis_id", "neurostore_analysis_url", "neurostore_base_study_id",
                              "neurostore_base_study_url", "task", "other_tasks", "contrast", "direction", "concepts",
-                             "concept_source", "confidence"], rows)
+                             "concept_source"], rows)
     cnodes = sorted(n[2:] for n in P if is_concept(n))
     ca = concepts.cognitive_atlas_id
     R.tables["concepts"] = (["id", "name", "cognitive_atlas_id", "cognitive_atlas_url", "status", "analyses", "papers"],
