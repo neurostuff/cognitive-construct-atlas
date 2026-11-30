@@ -10,10 +10,10 @@ from __future__ import annotations
 import collections
 import multiprocessing as mp
 import re
-from typing import Any, Callable, Iterable, Mapping, Optional
+from typing import Any, Callable, Iterable, Mapping
 
-from ..domain.claims import (DictionaryScope, RecordScope, dictionary, fold, key_from_json, key_to_json, name_ok,
-                             scan)
+from ..domain.claims import (DictionaryScope, RecordScope, dictionary, fold, key_from_json, key_to_json, scan,
+                             side_names, words)
 from ..domain.contrast_identity import identity
 from ..ports.catalogs import TaskInventory
 from ..ports.claims import PaperTexts, RecordConditions
@@ -22,14 +22,6 @@ from ..ports.services import RecordSink
 IMAGING = "ns_"
 #: a name is kept for a stem when one atom set has more than half its uses, in 2+ papers
 DOMINANCE, DICTIONARY_PAPERS = 0.5, 2
-
-
-def _words(atoms: Iterable[str]) -> set[str]:
-    return {w for a in atoms for w in fold(a.replace(":", " ").replace("_", " ")).split()}
-
-
-def _names(side: Optional[str], terms: Mapping[str, Any]) -> frozenset[str]:
-    return frozenset(n for n in (fold(x) for x in (side or "").split(" | ")) if name_ok(n, terms))
 
 
 class ClaimTargets:
@@ -57,8 +49,8 @@ class ClaimTargets:
                 # a construct term naming one of the paper's conditions ("reading" in typing > reading) is the condition
                 scope["atoms"] |= {fold(x) for f in ("contrast_positive", "contrast_negative")
                                    for x in (c["features"].get(f) or "").split(" | ")}
-                pos, neg = _names(c["features"].get("contrast_positive"), self.terms), \
-                    _names(c["features"].get("contrast_negative"), self.terms)
+                pos, neg = side_names(c["features"].get("contrast_positive"), self.terms), \
+                    side_names(c["features"].get("contrast_negative"), self.terms)
                 if not pos or not neg:
                     n["plain comparisons without side names"] += 1
                     continue
@@ -86,14 +78,14 @@ def _scopes(paper: Mapping[str, Any]) -> dict:
         if not t:
             return {}
         return {task: RecordScope([(key_from_json(k), frozenset(p), frozenset(n)) for k, p, n in v["sides"]],
-                                  block=frozenset(s["block"](task.split(",")) | _words(v["atoms"])))
+                                  block=frozenset(s["block"](task.split(",")) | words(v["atoms"])))
                 for task, v in t["scopes"].items()}
     out = {}
     for stem in sorted({s["stem_of"](t) for t in paper.get("targets") or []}):
         atoms = s["dictionary"].get(stem)
         if atoms:
             out[stem] = DictionaryScope(frozenset({stem}), {k: frozenset(v) for k, v in atoms.items()},
-                                        block=frozenset(s["block"]([stem]) | _words(a for v in atoms.values() for a in v)))
+                                        block=frozenset(s["block"]([stem]) | words(a for v in atoms.values() for a in v)))
     return out
 
 
@@ -109,6 +101,24 @@ def _scan(ref: Any) -> tuple[list[dict], collections.Counter]:
     return items, n
 
 
+def task_patterns(tasks: Iterable[Mapping[str, Any]], stem_of: Callable[[str], str]) -> tuple[dict, dict]:
+    """per stem, the inventory's names and aliases of its tasks, and the pattern that finds any of them in a sentence"""
+    names: dict[str, list[str]] = collections.defaultdict(list)
+    patterns: dict[str, list[str]] = collections.defaultdict(list)
+    for t in tasks:
+        stem = stem_of(t["id"])
+        names[stem] += [t["name"], *(t.get("aliases") or [])]
+        patterns[stem] += [re.escape(x) for x in (t["name"], *(t.get("aliases") or [])) if len(x) >= 4]
+        patterns[stem] += [p for p in t.get("patterns") or [] if len(p) >= 4]
+    others = {}
+    for stem, ps in patterns.items():
+        try:
+            others[stem] = re.compile(r"\b(?:" + "|".join(ps) + r")", re.I)
+        except re.error:
+            others[stem] = re.compile(r"\b(?:" + "|".join(re.escape(p) for p in ps) + r")", re.I)
+    return names, others
+
+
 class ClaimSearch:
     def __init__(self, papers: PaperTexts, inventory: TaskInventory, tasks: Iterable[Mapping[str, Any]], sink: RecordSink):
         self.papers, self.inventory, self.tasks, self.sink = papers, inventory, list(tasks), sink
@@ -116,22 +126,10 @@ class ClaimSearch:
     def run(self, targets: Mapping[str, Any], dic: Mapping[str, Any], terms: Mapping[str, Any],
             workers: int) -> dict[str, Any]:
         stem_of = self.inventory.stem
-        names: dict[str, list[str]] = collections.defaultdict(list)
-        patterns: dict[str, list[str]] = collections.defaultdict(list)
-        for t in self.tasks:
-            stem = stem_of(t["id"])
-            names[stem] += [t["name"], *(t.get("aliases") or [])]
-            patterns[stem] += [re.escape(x) for x in (t["name"], *(t.get("aliases") or [])) if len(x) >= 4]
-            patterns[stem] += [p for p in t.get("patterns") or [] if len(p) >= 4]
-        others = {}
-        for stem, ps in patterns.items():
-            try:
-                others[stem] = re.compile(r"\b(?:" + "|".join(ps) + r")", re.I)
-            except re.error:
-                others[stem] = re.compile(r"\b(?:" + "|".join(re.escape(p) for p in ps) + r")", re.I)
+        names, others = task_patterns(self.tasks, stem_of)
         _STATE.update(papers=self.papers, targets=targets, dictionary=dic, stem_of=stem_of, others=others, tfirst={k.split()[0] for k in terms},
                       terms={k: frozenset(v) for k, v in terms.items()},
-                      block=lambda stems: _words(n for s in stems for n in names.get(s, ())))
+                      block=lambda stems: words(n for s in stems for n in names.get(s, ())))
         n: collections.Counter = collections.Counter()
         with mp.get_context("fork").Pool(workers) as pool:
             for items, c in pool.imap_unordered(_scan, self.papers.refs(), chunksize=32):

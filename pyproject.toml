@@ -13,6 +13,7 @@ dependencies = []
 
 [project.optional-dependencies]
 test = ["pytest>=8"]
+context = ["tokenizers>=0.20"]
 
 [project.scripts]
 construct-atlas = "construct_atlas.cli:main"

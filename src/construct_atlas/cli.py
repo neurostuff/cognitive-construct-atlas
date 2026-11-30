@@ -136,6 +136,26 @@ def _claim_search(a: argparse.Namespace) -> None:
     print(json.dumps(summary, indent=1))
 
 
+def _read_lines(path: str) -> list:
+    with open(path) as f:
+        return [json.loads(line) for line in f if line.strip()]
+
+
+def _contrast_context(a: argparse.Namespace) -> None:
+    from .adapters.contrast_context import (CatalogPaperText, CorpusTaskConstructs, RecordDirectoryAnalyses,
+                                            TokenizerFile)
+    from .adapters.neurostore import JsonLines
+    from .application.contrast_context import ContrastContext
+    inventory = JsonTaskInventory(a.inventory)
+    tasks = CorpusTaskConstructs(JsonCorpusRepository(a.corpus_dir).load(a.task_corpus)) if a.task_corpus else None
+    with JsonLines(a.out) as sink:
+        summary = ContrastContext(RecordDirectoryAnalyses(a.records, a.catalog), CatalogPaperText(a.catalog),
+                                  inventory, TokenizerFile(a.tokenizer), tasks, sink).run(
+            read_json(a.pool), _read_lines(a.identities), inventory.tasks(), read_json(a.terms), a.workers)
+    Path(a.out + ".summary.json").write_text(json.dumps(summary, indent=1))
+    print(json.dumps(summary["coverage"], indent=1))
+
+
 def _check_features(a: argparse.Namespace) -> None:
     from .adapters.neurostore import record_features_for
     from .application.feature_parity import check_features
@@ -217,6 +237,19 @@ def main(argv: list[str] | None = None) -> None:
     w.add_argument("--inventory", required=True, help="task inventory JSON (stems, names, patterns)")
     w.add_argument("--workers", type=int, default=16); w.add_argument("--out", required=True, help="items JSON lines")
     w.set_defaults(func=_claim_search)
+    v = sub.add_parser("contrast-context", help="record and paper context of the analyses pooling leaves to the task")
+    v.add_argument("--pool", required=True, help="pool-constructs' analysis_constructs.json")
+    v.add_argument("--identities", required=True, help="export-contrasts' OUT.identities.jsonl")
+    v.add_argument("--records", required=True, help="the migration's records directory (index.jsonl, blobs/)")
+    v.add_argument("--catalog", required=True, help="the ns-pond catalog.sqlite (read-only): papers, their texts")
+    v.add_argument("--inventory", required=True, help="task inventory JSON (stems, names, families, patterns)")
+    v.add_argument("--terms", required=True, help="claim-targets' terms.json")
+    v.add_argument("--tokenizer", required=True, help="the cross-encoder's tokenizer.json (DeBERTa-v3)")
+    v.add_argument("--corpus-dir", default=".")
+    v.add_argument("--task-corpus", help="corpus with the build's task constructs; without it the slot is left empty")
+    v.add_argument("--workers", type=int, default=16)
+    v.add_argument("--out", required=True, help="identities JSON lines (and OUT.summary.json)")
+    v.set_defaults(func=_contrast_context)
     k = sub.add_parser("check-features", help="Neurostore's feature code on its own stored records vs its stored features")
     k.add_argument("--records", required=True, help="sql/feature_parity.sql output (JSON lines)"); k.set_defaults(func=_check_features)
     a = p.parse_args(argv)
