@@ -3,7 +3,7 @@
 #   scripts/rebuild_atlas.sh BUILD_DIR [LAST_STEP]
 # Each step writes into BUILD_DIR and is skipped when its output exists, so a rerun resumes. LAST_STEP stops after
 # that step (export_contrasts, carry, claim_targets, claim_search, claim_stance, bench, corpus, constructs, modality,
-# normalize, pool, authors, corrections, fits, release, maps).
+# normalize, pool, authors, corrections, release, mkda, fits, maps). LAST=mkda stops before the fits.
 # Inputs are the variables below; override them in the environment for a new export (records-v4c).
 set -euo pipefail
 B=$(realpath -m "$1"); LAST=${2:-maps}
@@ -135,6 +135,10 @@ fits() {
 release() { cca export-release --corpus-dir . --corpus corpus_w_B_release.json --identities export/export.tsv.identities.jsonl \
   --constructs constructs/analysis_constructs.json --cogat "$CH/cogat_concepts.json" --inventory "$INVENTORY" \
   --connect "$PR/atm/cogat_connect.json" --proposals "$PR/atm/audit/proposals.json" "$PR/atm/audit/proposals2.json" --out tables; }
+# 8. MKDAChi2 for every task and construct, from the corpus alone (no fits): maps/K30/mkda and page_data's
+# thumbs_mkda_*; the maps step below writes the same files again with the fits' ids
+mkda() { CUDA_VISIBLE_DEVICES="" OMP_NUM_THREADS=24 PYTHONPATH=$TN "$TNPY" "$LEG/mkda_only.py" corpus_w_B_release.json \
+  maps/K30 page_data && touch maps/K30/mkda/done; }
 # 8. maps and page data (the release's release_wB30_post2.sh): construct and task maps from the ensemble, MKDAChi2,
 # contrast maps on the release tables' contrasts, networks, analysis listings (names read from Neurostore's public API,
 # cached; the release's cache seeds it)
@@ -164,6 +168,7 @@ step normalize corpus_hierarchy.json
 step pool constructs/pool_constructs.summary.json
 step authors corpus_authors.json
 step corrections corpus_w_B_release.json
-step fits fits/done
 step release tables/summary.json
+step mkda maps/K30/mkda/done
+step fits fits/done
 step maps maps/done
