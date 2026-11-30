@@ -42,7 +42,7 @@ CONTEXT_TOKENS = MODEL_TOKENS - CANDIDATE_TOKENS - SPECIAL_TOKENS
 FULL_TOKENS = 2048
 #: each record description in the compact text is cut to this many tokens
 DESCRIPTION_TOKENS = 64
-#: an analysis name is searched for only when it has this many characters
+#: an analysis name is searched for only with this many characters and two words or more
 MIN_NAME = 8
 
 
