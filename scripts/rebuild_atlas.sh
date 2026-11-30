@@ -81,6 +81,29 @@ corrections() {
     --proposals "$PR/atm/audit/proposals2.json" --moves "$PR/atm/audit/task_moves2.json" --edges
   "$TNPY" "$PR/code/contrast_hub/fold_duplicates.py" corpus_w_B.json corpus_w_B_release.json
 }
+# 6. fits: K = 30, 100 Gibbs-initialized seeds (100-199) and 50 paper bootstraps (seeds 500-549, resamples 0-49),
+# 1000 iterations, one worker per GPU in GPUS, each waiting until its GPU is idle; logged in ~/GPU_NOTES.md
+fits() {
+  mkdir -p fits/seeds fits/boot; Q=fits/queue.txt
+  [ -f $Q ] || { for s in $(seq 100 199); do echo "gibbs $s"; done; for b in $(seq 0 49); do echo "boot $b"; done; } > $Q
+  idle() { [ "$(nvidia-smi --query-gpu=memory.used --format=csv,noheader,nounits -i "$1")" -lt 1000 ]; }
+  worker() {
+    local g=$1 J kind i
+    until idle "$g"; do sleep 120; done
+    echo "$(date '+%F %T') atlas fits (construct-atlas build $B): K = 30 queue on GPU $g" >> ~/GPU_NOTES.md
+    while J=$(flock $Q.lock sh -c "head -1 $Q; sed -i 1d $Q") && [ -n "$J" ]; do
+      read -r kind i <<< "$J"
+      case $kind in
+        gibbs) CUDA_VISIBLE_DEVICES=$g PYTHONPATH=$TN "$TNPY" "$PR/code/gibbs_init.py" fit corpus_w_B.json 30 fits/seeds/gibbs_s$i $i 1000 > fits/seeds/gibbs_s$i.log 2>&1 ;;
+        boot) CUDA_VISIBLE_DEVICES=$g PYTHONPATH=$TN "$TNPY" "$PR/code/gibbs_init.py" fit corpus_w_B.json 30 fits/boot/gibbs_s$((500 + i)) $((500 + i)) 1000 $i > fits/boot/gibbs_s$((500 + i)).log 2>&1 ;;
+      esac
+      echo "$(date -Is) gpu $g $kind $i exit $?"
+    done
+    echo "$(date '+%F %T') atlas fits (construct-atlas build $B): queue done, GPU $g free" >> ~/GPU_NOTES.md
+  }
+  for g in ${GPUS:-0 1 2 3}; do worker "$g" & sleep 2; done; wait
+  [ "$(ls fits/seeds/*_n.npy | wc -l)" -eq 100 ] && [ "$(ls fits/boot/*_n.npy | wc -l)" -eq 50 ] && touch fits/done
+}
 
 step export_contrasts export/export.tsv.summary.json
 step carry carry/carry_over.summary.json
@@ -91,3 +114,4 @@ step normalize corpus_hierarchy.json
 step pool constructs/pool_constructs.summary.json
 step authors corpus_authors.json
 step corrections corpus_w_B_release.json
+step fits fits/done
