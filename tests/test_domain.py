@@ -124,14 +124,6 @@ def test_compile_verdicts_needs_agreement_and_a_verified_quote():
     assert moves == {"p|go_no_go": {"to": "new_social_taylor_aggression", "name": "Taylor Aggression", "family": "social", "how": "provisional task"}}
 
 
-class Contrasts:
-    def label(self, key, sign):
-        return ("rev " if sign < 0 else "") + key.split("|", 1)[1]
-
-    def kind(self, key):
-        return "condition"
-
-
 class Concepts:
     def cognitive_atlas_id(self, name):
         return {"humor": "trm_1", "cognitive control": "trm_2"}.get(name, "")
@@ -142,19 +134,43 @@ class Inventory:
         return {"flanker": {"name": "Eriksen Flanker Task", "definition": "arrows\nflank", "crosswalk": {"cognitive_atlas": ["tsk_9"]}}}.get(task_id)
 
 
+def ident(analysis, kind, direction, positive, negative, held=(), neurostore=None):
+    return {"analysis": analysis, "neurostore_analysis": neurostore or analysis, "kind": kind, "direction": direction,
+            "identity": {"task": ["flanker"], "positive": list(positive), "negative": list(negative), "held": list(held)}}
+
+
+def contrasts_of(R):
+    return {r[0]: r for r in R.tables["contrasts"][1]}
+
+
 def test_release_links_and_alignment():
     c = corpus()
-    R = build_release(c, {"a1": {"hub": "flanker|congruency:incongruent>congruent", "sign": -1},
-                          "a2": {"hub": "flanker|humor:funny>neutral", "sign": 1}},
-                      {"a1": {"tier": "codex", "confidence": "low"}, "a2": {"tier": "paper"}}, Contrasts(), Concepts(), Inventory(),
-                      added_edges={("c:reward processing", "c:humor")}, audited={"a2"},
+    c.docs["a1#r2"] = c.docs.pop("a1")
+    before = copy.deepcopy(c.to_dict())
+    identities = {
+        "a1#r2": ident("a1#r2", "condition_vs_condition", "none", ["congruency:incongruent"], ["congruency:congruent"],
+                       ["phase:response"], neurostore="a1"),
+        "a2": ident("a2", "condition_vs_baseline", "task>baseline", ["humor:funny"], []),
+        "a3": ident("a3", "condition_vs_condition", "none", [], []),                  # compares no condition atoms
+        "a4": ident("a4", "condition_vs_baseline", "baseline>task", [], ["task:go"]),   # the baseline side has no atoms
+    }
+    constructs = {"a1#r2": {"source": "carried"}, "a2": {"source": "claims"}, "a3": {"source": "task"},
+                  "a4": {"source": "deactivation"}}
+    R = build_release(c, identities, constructs, Concepts(), Inventory(), added_edges={("c:reward processing", "c:humor")},
                       removed_edges=[{"child": "x", "parent": "y", "reason": "r"}], corpus_name="toy.json")
     rows = {r[0]: r for r in R.tables["analyses"][1]}
-    assert rows["a1"][:4] == ["a1", "https://neurostore.org/api/analyses/a1", "p1", "https://neurostore.org/api/base-studies/p1"]
-    assert rows["a1"][6:] == ["flanker|congruency:incongruent>congruent|reversed", "reversed", "response conflict", "model attribution", "low"]
-    assert rows["a2"][9] == "audit"                                    # the audit set its concepts
-    assert rows["a3"][6] == "" and rows["a3"][9] == "task claims"       # no shared contrast; concepts with no recorded source
-    assert rows["a4"][7] == "deactivation" and rows["a4"][8] == ""
+    # a split analysis keeps its atlas id; its link is to the Neurostore analysis
+    assert rows["a1#r2"][:4] == ["a1#r2", "https://neurostore.org/api/analyses/a1", "p1", "https://neurostore.org/api/base-studies/p1"]
+    assert rows["a1#r2"][6:] == ["flanker|congruency:incongruent>congruency:congruent|phase:response", "none",
+                                 "response conflict", "previous release"]
+    assert rows["a2"][9] == "literature claims"
+    assert contrasts_of(R)["flanker|humor:funny>"][2] == "humor:funny > baseline"
+    assert rows["a3"][6] == "" and rows["a3"][9] == "task"               # no contrast: its sides compare no atoms
+    assert rows["a4"][6:] == ["go_no_go|>task:go", "baseline>task", "", "deactivation"]
+    contrasts = contrasts_of(R)
+    assert contrasts["flanker|congruency:incongruent>congruency:congruent|phase:response"][1:] == [
+        "flanker", "congruency:incongruent > congruency:congruent (held: phase:response)", "condition comparison", "none", 1, 1]
+    assert contrasts["go_no_go|>task:go"][2:5] == ["baseline > task:go", "task vs baseline", "baseline>task"]
     concepts = {r[1]: r for r in R.tables["concepts"][1]}
     assert concepts["humor"][2:5] == ["trm_1", "https://www.cognitiveatlas.org/concept/id/trm_1", "cognitive atlas"]
     assert concepts["punishment"][2:5] == ["", "", "proposed"]
@@ -164,9 +180,10 @@ def test_release_links_and_alignment():
     assert "reward_family" not in tasks                                 # a node with no tasks under it and no analyses is not listed
     assert ["reward processing", "humor", "kind_of", "added 2026-11 (model-proposed, add-only pass)"] in R.tables["concept_relations"][1]
     assert ["response inhibition", "cognitive control", "part_of", "cognitive atlas"] in R.tables["concept_relations"][1]
-    assert R.tables["contrast_concepts"][1] == [["flanker|congruency:incongruent>congruent|reversed", "response conflict", 1, 1.0],
-                                                 ["flanker|humor:funny>neutral", "humor", 1, 1.0],
-                                                 ["flanker|humor:funny>neutral", "reward processing", 1, 1.0]]
-    assert R.summary["analyses"] == 4 and R.summary["analyses_with_a_contrast"] == 2 and R.summary["concepts_proposed"] == 4
+    assert R.tables["contrast_concepts"][1] == [
+        ["flanker|congruency:incongruent>congruency:congruent|phase:response", "response conflict", 1, 1.0],
+        ["flanker|humor:funny>", "humor", 1, 1.0],
+        ["flanker|humor:funny>", "reward processing", 1, 1.0]]
+    assert R.summary["analyses"] == 4 and R.summary["analyses_with_a_contrast"] == 3 and R.summary["concepts_proposed"] == 4
     assert {a["concept"]["id"] for a in R.records["assertions"]} == {None, "trm_1"}
-    assert copy.deepcopy(c.to_dict()) == corpus().to_dict()            # building a release does not change the corpus
+    assert c.to_dict() == before                                       # building a release does not change the corpus
