@@ -9,6 +9,7 @@ from .adapters.files import CognitiveAtlasDump, DirectoryTableSink, JsonCorpusRe
 from .application.audit import ApplyAudit, compile_round
 from .application.export_release import ExportRelease
 from .domain.normalization import resolution
+from .domain.selection import RULES
 
 
 def _export_release(a: argparse.Namespace) -> None:
@@ -44,6 +45,26 @@ def _compile_audit(a: argparse.Namespace) -> None:
     print(json.dumps(proposals["counts"], indent=1))
 
 
+def _export_contrasts(a: argparse.Namespace) -> None:
+    from .adapters.neurostore import CatalogFeatures, PeakExportFile, TsvRows
+    from .application.export_contrasts import ExportContrasts
+    features = CatalogFeatures(a.catalog, a.source)
+    with TsvRows(a.out) as sink:
+        summary = ExportContrasts(PeakExportFile(a.peaks), features, sink).run(a.rule)
+    Path(a.out + ".summary.json").write_text(json.dumps(summary, indent=1))
+    print(json.dumps(summary, indent=1))
+
+
+def _check_features(a: argparse.Namespace) -> None:
+    from .adapters.neurostore import record_features_for
+    from .application.feature_parity import check_features
+    with open(a.records) as f:
+        result = check_features((json.loads(line) for line in f if line.strip()), record_features_for)
+    print(json.dumps(result, indent=1))
+    if not result["identical"]:
+        raise SystemExit("the feature code does not reproduce Neurostore's stored features")
+
+
 def main(argv: list[str] | None = None) -> None:
     p = argparse.ArgumentParser(prog="construct-atlas", description=__doc__)
     sub = p.add_subparsers(required=True)
@@ -65,6 +86,14 @@ def main(argv: list[str] | None = None) -> None:
     c = sub.add_parser("compile-audit", help="readers' verdicts -> proposals and task moves")
     c.add_argument("--result", required=True); c.add_argument("--packets", required=True); c.add_argument("--out", required=True)
     c.add_argument("--inventory"); c.add_argument("--moves-out"); c.set_defaults(func=_compile_audit)
+    s = sub.add_parser("export-contrasts", help="the contrast export, features from the ns-pond catalog's records")
+    s.add_argument("--peaks", required=True, help="production's analyses with peaks (scripts/export_peaks.sh)")
+    s.add_argument("--catalog", required=True, help="the ns-pond catalog.sqlite (read-only)")
+    s.add_argument("--source", default="ns-27b", help="the record source in the catalog")
+    s.add_argument("--rule", default="unstated-is-healthy", choices=RULES, help="which analyses count as healthy")
+    s.add_argument("--out", required=True, help="export TSV (and OUT.summary.json)"); s.set_defaults(func=_export_contrasts)
+    k = sub.add_parser("check-features", help="Neurostore's feature code on its own stored records vs its stored features")
+    k.add_argument("--records", required=True, help="sql/feature_parity.sql output (JSON lines)"); k.set_defaults(func=_check_features)
     a = p.parse_args(argv)
     a.func(a)
 
