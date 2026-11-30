@@ -2,10 +2,11 @@
 # The atlas rebuild, docs/REBUILD.md steps 1-7, as one sequence; publishing (step 8) is not in it. Run on beast:
 #   scripts/rebuild_atlas.sh BUILD_DIR [LAST_STEP]
 # Each step writes into BUILD_DIR and is skipped when its output exists, so a rerun resumes. LAST_STEP stops after
-# that step (export_contrasts, carry, corpus, constructs, modality, normalize, pool, authors, corrections, fits, release, maps).
+# that step (export_contrasts, carry, claim_targets, claim_search, claim_stance, bench, corpus, constructs, modality,
+# normalize, pool, authors, corrections, fits, release, maps).
 # Inputs are the variables below; override them in the environment for a new export (records-v4c).
 set -euo pipefail
-B=$(realpath -m "$1"); LAST=${2:-release}
+B=$(realpath -m "$1"); LAST=${2:-maps}
 REPO=$(cd "$(dirname "$0")/.." && pwd)
 A=${ATLAS_INPUTS:-/data2/james/atlas-catalog-20261128}
 PR=${PILOT:-/data2/james/construct-claims/work/pilot-results}   # the release's legacy working directory (read only)
@@ -14,9 +15,9 @@ RECORDS=${RECORDS:-$A/records-v4b}
 PEAKS=${PEAKS:-$A/peaks_any.tsv}        # sql/peaks.sql on production, read-only
 KEYS=${KEYS:-$A/b_keys.tsv}             # sql/analysis_keys.sql for the release corpus's analyses
 INVENTORY=${INVENTORY:-$A/claims-bench/inventory.json}
-CLAIMS=${CLAIMS:-$A/claims-bench/claims/items_lit.jsonl:$A/claims-bench/stance_out/lit_pred.json}
 RELEASE=${RELEASE_CORPUS:-$PR/atm/corpus_w_B.json}
 OLD_PASS=${OLD_PASS:-$PR/vocab/backup-20261128/task_constructs_pass.json}   # the claims catalog the release was built on
+STPY=${STPY:-/data/alejandro/iw-post/.venv/bin/python}           # torch on cu128: the stance model
 NSPY=${NSPY:-$A/venv-ns-1978/bin/python}                       # Neurostore's backend with the record features
 TNPY=${TNPY:-/data/james/vbm-meta-20261108/cbmr-gpu/bin/python} # NiMARE, torch: task-networks, fits, maps
 CCPY=${CCPY:-/data2/james/construct-claims/venv-cc/bin/python}  # the claims vocabulary code
@@ -37,6 +38,29 @@ export_contrasts() { mkdir -p export; cca export-contrasts --peaks "$PEAKS" --ca
 # 4.2 the release's analyses traced to the current ones, with their constructs
 carry() { cca carry-over --corpus-dir "$(dirname "$RELEASE")" --corpus "$(basename "$RELEASE")" --peaks "$PEAKS" \
   --keys "$KEYS" --catalog "$CATALOG" --out carry; }
+# 4.5 the literature claims: targets and the per-stem dictionary from the records, the sentences naming a target
+# task's conditions and a construct, the stance model's reading of each (GPU STANCE_GPU, logged in ~/GPU_NOTES.md)
+claim_targets() { cca claim-targets --records "$RECORDS" --catalog "$CATALOG" --imaging "$PR/imaging_papers" \
+  --inventory "$INVENTORY" --corpus-dir "$(dirname "$RELEASE")" --corpus "$(basename "$RELEASE")" \
+  --strings "$PR/vocab/string_to_entries.json" --taxonomy "$PR/atm/artifact_data_v2/taxonomy.json" \
+  --normalize "$PR/atm/cogat_normalize.json" --overrides "$PR/atm/cogat_overrides.json" --workers 16 --out claims; }
+claim_search() { cca claim-search --papers "$PR/corpus_papers" --targets claims --inventory "$INVENTORY" --workers 32 \
+  --out claims/items_lit.jsonl; }
+claim_stance() {
+  local g=${STANCE_GPU:-0}
+  until [ "$(nvidia-smi --query-gpu=memory.used --format=csv,noheader,nounits -i "$g")" -lt 1000 ]; do sleep 120; done
+  echo "$(date '+%F %T') atlas claims stance (construct-atlas build $B): GPU $g" >> ~/GPU_NOTES.md
+  CUDA_VISIBLE_DEVICES=$g PYTHONPATH=$CH "$STPY" -P "$CH/ft_stance.py" apply claims/items_lit.jsonl \
+    "$PR/contrast_hub/v7/stance_ft_model" claims/lit_pred.json
+  echo "$(date '+%F %T') atlas claims stance (construct-atlas build $B): done, GPU $g free" >> ~/GPU_NOTES.md
+}
+# 5 every construct source scored on the carried analyses, each paper left out (docs/V4_CONTRASTS.md §5): the levels
+# pool-constructs uses must keep beating the task here
+bench() { cca bench-constructs --corpus-dir "$(dirname "$RELEASE")" --corpus "$(basename "$RELEASE")" \
+  --identities export/export.tsv.identities.jsonl --carried carry/carried.json \
+  --tiers "$PR/contrast_hub/v7/constructs_dir/contrast_constructs_phase.json" --hub-dir "$PR/contrast_hub/v7" \
+  --legacy-root "$LEG" --inventory "$INVENTORY" --claims literature=claims/items_lit.jsonl:claims/lit_pred.json \
+  --catalog "$CATALOG" --out bench; }
 # 2. base corpus: documents are contrasts, authors their task labels and the shared pattern
 corpus() { PYTHONPATH=$TN "$TNPY" -m task_networks build export/export.tsv corpus.json; }
 # 3. task constructs and the hierarchy: a task the release's claims catalog covers keeps its constructs from it; a task
@@ -67,7 +91,7 @@ json.dump({**old, **{k: v for k, v in new.items() if not k.startswith("_")}}, op
 }
 # 4.3 constructs per analysis: own, identity pool, coarse, literature claims, task
 pool() { cca pool-constructs --corpus-dir . --corpus corpus_hierarchy.json --identities export/export.tsv.identities.jsonl \
-  --carried carry/carried.json --claims "$CLAIMS" --out constructs; }
+  --carried carry/carried.json --claims claims/items_lit.jsonl:claims/lit_pred.json --out constructs; }
 # 4.3 (cont.) the constructs as authors; the analyses the author rule leaves out leave the corpus
 authors() { cca apply-constructs --corpus-dir . --corpus-in corpus_hierarchy.json --corpus-out corpus_authors.json \
   --constructs constructs/analysis_constructs.json; }
@@ -129,6 +153,10 @@ maps() {
 
 step export_contrasts export/export.tsv.summary.json
 step carry carry/carry_over.summary.json
+step claim_targets claims/claim_targets.summary.json
+step claim_search claims/items_lit.jsonl.summary.json
+step claim_stance claims/lit_pred.json
+step bench bench/bench.json
 step corpus corpus.json
 step constructs corpus_constructs.json
 step modality corpus_constructs_mat.json
