@@ -16,6 +16,7 @@ KEYS=${KEYS:-$A/b_keys.tsv}             # sql/analysis_keys.sql for the release 
 INVENTORY=${INVENTORY:-$A/claims-bench/inventory.json}
 CLAIMS=${CLAIMS:-$A/claims-bench/claims/items_lit.jsonl:$A/claims-bench/stance_out/lit_pred.json}
 RELEASE=${RELEASE_CORPUS:-$PR/atm/corpus_w_B.json}
+OLD_PASS=${OLD_PASS:-$PR/vocab/backup-20261128/task_constructs_pass.json}   # the claims catalog the release was built on
 NSPY=${NSPY:-$A/venv-ns-1978/bin/python}                       # Neurostore's backend with the record features
 TNPY=${TNPY:-/data/james/vbm-meta-20261108/cbmr-gpu/bin/python} # NiMARE, torch: task-networks, fits, maps
 CCPY=${CCPY:-/data2/james/construct-claims/venv-cc/bin/python}  # the claims vocabulary code
@@ -38,19 +39,32 @@ carry() { cca carry-over --corpus-dir "$(dirname "$RELEASE")" --corpus "$(basena
   --keys "$KEYS" --catalog "$CATALOG" --out carry; }
 # 2. base corpus: documents are contrasts, authors their task labels and the shared pattern
 corpus() { PYTHONPATH=$TN "$TNPY" -m task_networks build export/export.tsv corpus.json; }
-# 3. task constructs and the hierarchy, with this repo's category and claims mapping (inputs/category_constructs.json)
+# 3. task constructs and the hierarchy: a task the release's claims catalog covers keeps its constructs from it; a task
+# only the current catalog covers takes them from there; this repo's category and claims mapping for the rest
 constructs() {
   rm -rf root; mkdir -p root/vocab; ln -s "$PR/code" root/code
-  for f in "$PR"/vocab/*; do [ "$(basename "$f")" = category_constructs.json ] || ln -s "$f" root/vocab/; done
+  for f in "$PR"/vocab/*; do
+    case "$(basename "$f")" in category_constructs.json|task_constructs_pass.json) ;; *) ln -s "$f" root/vocab/ ;; esac
+  done
   cp "$REPO/inputs/category_constructs.json" root/vocab/
+  "$CCPY" -I -c 'import json, sys
+old, new = (json.load(open(p)) for p in sys.argv[1:3])
+json.dump({**new, **{t: v for t, v in old.items() if v}}, open(sys.argv[3], "w"))' \
+    "$OLD_PASS" "$PR/vocab/task_constructs_pass.json" root/vocab/task_constructs_pass.json
   (cd root && "$CCPY" code/build_construct_corpus.py "$B/corpus.json" "$B/corpus_constructs.json" both 1)
 }
 # modality and material authors, from the export's record tasks
 modality() { cca contrast-modality --identities export/export.tsv.identities.jsonl --out contrast_modality.json
   MATERIAL=1 "$TNPY" "$LEG/add_modality.py" corpus_constructs.json corpus_constructs_mat.json; }
-# 5.2 the hierarchy normalized onto the Cognitive Atlas, before constructs are pooled against the tasks'
-normalize() { "$TNPY" "$CH/cogat_apply.py" corpus_constructs_mat.json "$PR/atm/cogat_normalize.json" \
-  "$PR/atm/cogat_overrides.json" corpus_hierarchy.json; }
+# 5.2 the hierarchy normalized onto the Cognitive Atlas (the release's judgements and this repo's for the nodes they
+# do not cover), before constructs are pooled against the tasks'
+normalize() {
+  "$TNPY" -I -c 'import json, sys
+old, new = (json.load(open(p)) for p in sys.argv[1:3])
+json.dump({**old, **{k: v for k, v in new.items() if not k.startswith("_")}}, open(sys.argv[3], "w"), indent=1)' \
+    "$PR/atm/cogat_normalize.json" "$REPO/inputs/cogat_normalize_v4.json" cogat_normalize.json
+  "$TNPY" "$CH/cogat_apply.py" corpus_constructs_mat.json cogat_normalize.json "$PR/atm/cogat_overrides.json" corpus_hierarchy.json
+}
 # 4.3 constructs per analysis: own, identity pool, coarse, literature claims, task
 pool() { cca pool-constructs --corpus-dir . --corpus corpus_hierarchy.json --identities export/export.tsv.identities.jsonl \
   --carried carry/carried.json --claims "$CLAIMS" --out constructs; }

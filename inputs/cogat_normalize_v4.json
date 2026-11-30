@@ -1,0 +1,683 @@
+{
+ "_note": "Cognitive Atlas normalization of the construct nodes the release's cogat_normalize.json did not judge: constructs of tasks that entered the corpus with the v4 export (claims catalog), judged by hand (2026-11-29) onto the release's construct nodes: same (merge), narrower (keep, under the concept), drop (not a construct). Same format as cogat_normalize.json; merged with it.",
+ "c:metacognitive skill": {
+  "relation": "same",
+  "concept": "metacognition"
+ },
+ "c:action observation": {
+  "relation": "same",
+  "concept": "action perception"
+ },
+ "c:action prediction": {
+  "relation": "narrower",
+  "concept": "action perception"
+ },
+ "c:action representation": {
+  "relation": "narrower",
+  "concept": "mental representation"
+ },
+ "c:action simulation": {
+  "relation": "narrower",
+  "concept": "motor imagery"
+ },
+ "c:action understanding": {
+  "relation": "narrower",
+  "concept": "action perception"
+ },
+ "c:gross manual dexterity": {
+  "relation": "same",
+  "concept": "manual dexterity"
+ },
+ "c:motor representation": {
+  "relation": "narrower",
+  "concept": "motor control"
+ },
+ "c:motor resonance": {
+  "relation": "narrower",
+  "concept": "action perception"
+ },
+ "c:motor simulation": {
+  "relation": "same",
+  "concept": "motor imagery"
+ },
+ "c:automatic evaluation": {
+  "relation": "narrower",
+  "concept": "automaticity"
+ },
+ "c:evaluation": {
+  "relation": "drop",
+  "concept": null
+ },
+ "c:implicit attitude": {
+  "relation": "narrower",
+  "concept": "attitude"
+ },
+ "c:information": {
+  "relation": "drop",
+  "concept": null
+ },
+ "c:online control": {
+  "relation": "narrower",
+  "concept": "motor control"
+ },
+ "c:extinction learning": {
+  "relation": "same",
+  "concept": "extinction"
+ },
+ "c:audio visual integration": {
+  "relation": "same",
+  "concept": "multisensory integration"
+ },
+ "c:audiovisual integration": {
+  "relation": "same",
+  "concept": "multisensory integration"
+ },
+ "c:av integration": {
+  "relation": "same",
+  "concept": "multisensory integration"
+ },
+ "c:multisensory interaction": {
+  "relation": "same",
+  "concept": "multisensory integration"
+ },
+ "c:multisensory perception": {
+  "relation": "same",
+  "concept": "multisensory integration"
+ },
+ "c:sensory integration": {
+  "relation": "same",
+  "concept": "multisensory integration"
+ },
+ "c:visual information": {
+  "relation": "same",
+  "concept": "visual perception"
+ },
+ "c:biological motion perception": {
+  "relation": "same",
+  "concept": "biological motion"
+ },
+ "c:social perception": {
+  "relation": "narrower",
+  "concept": "social cognition"
+ },
+ "c:visual motor integration": {
+  "relation": "narrower",
+  "concept": "motor control"
+ },
+ "c:visuospatial skill": {
+  "relation": "same",
+  "concept": "spatial ability"
+ },
+ "c:conceptual processing": {
+  "relation": "same",
+  "concept": "semantic processing"
+ },
+ "c:body ownership": {
+  "relation": "same",
+  "concept": "sense of body ownership"
+ },
+ "c:embodiment": {
+  "relation": "same",
+  "concept": "embodied cognition"
+ },
+ "c:illusion": {
+  "relation": "drop",
+  "concept": null
+ },
+ "c:proprioceptive drift": {
+  "relation": "narrower",
+  "concept": "proprioception"
+ },
+ "c:sense of agency": {
+  "relation": "same",
+  "concept": "agency"
+ },
+ "c:face matching": {
+  "relation": "same",
+  "concept": "face perception"
+ },
+ "c:face memory": {
+  "relation": "same",
+  "concept": "face recognition"
+ },
+ "c:holistic face processing": {
+  "relation": "same",
+  "concept": "holistic processing"
+ },
+ "c:inferential reasoning": {
+  "relation": "same",
+  "concept": "inference"
+ },
+ "c:memory updating": {
+  "relation": "same",
+  "concept": "updating"
+ },
+ "c:misinformation reliance": {
+  "relation": "narrower",
+  "concept": "belief"
+ },
+ "c:visual spatial working memory": {
+  "relation": "same",
+  "concept": "spatial working memory"
+ },
+ "c:visuo spatial working memory": {
+  "relation": "same",
+  "concept": "spatial working memory"
+ },
+ "c:visuospatial short term": {
+  "relation": "same",
+  "concept": "visual short term memory"
+ },
+ "c:visuospatial short term memory": {
+  "relation": "same",
+  "concept": "visual short term memory"
+ },
+ "c:visuospatial working memory": {
+  "relation": "same",
+  "concept": "spatial working memory"
+ },
+ "c:mental model": {
+  "relation": "narrower",
+  "concept": "mental representation"
+ },
+ "c:relational integration": {
+  "relation": "narrower",
+  "concept": "reasoning"
+ },
+ "c:relational reasoning": {
+  "relation": "narrower",
+  "concept": "reasoning"
+ },
+ "c:categorical verbal fluency": {
+  "relation": "same",
+  "concept": "verbal fluency"
+ },
+ "c:cognitive performance": {
+  "relation": "drop",
+  "concept": null
+ },
+ "c:cognitive processing speed": {
+  "relation": "same",
+  "concept": "processing speed"
+ },
+ "c:delayed learning ability": {
+  "relation": "drop",
+  "concept": null
+ },
+ "c:information processing speed": {
+  "relation": "same",
+  "concept": "processing speed"
+ },
+ "c:psychomotor speed": {
+  "relation": "same",
+  "concept": "motor speed"
+ },
+ "c:directed forgetting": {
+  "relation": "same",
+  "concept": "intentional forgetting"
+ },
+ "c:selective rehearsal": {
+  "relation": "same",
+  "concept": "rehearsal"
+ },
+ "c:attention bias toward threat": {
+  "relation": "narrower",
+  "concept": "attentional bias"
+ },
+ "c:attentional avoidance": {
+  "relation": "narrower",
+  "concept": "attentional bias"
+ },
+ "c:attentional bias to threat": {
+  "relation": "same",
+  "concept": "attention bias toward threat"
+ },
+ "c:attentional bias towards threat": {
+  "relation": "same",
+  "concept": "attention bias toward threat"
+ },
+ "c:maintenance of attention": {
+  "relation": "same",
+  "concept": "sustained attention"
+ },
+ "c:effort based decision making": {
+  "relation": "narrower",
+  "concept": "decision making"
+ },
+ "c:effort discounting": {
+  "relation": "narrower",
+  "concept": "effort valuation"
+ },
+ "c:effort expenditure": {
+  "relation": "same",
+  "concept": "effort"
+ },
+ "c:motivational deficit": {
+  "relation": "drop",
+  "concept": null
+ },
+ "c:physical effort": {
+  "relation": "narrower",
+  "concept": "effort"
+ },
+ "c:reward motivation": {
+  "relation": "narrower",
+  "concept": "motivation"
+ },
+ "c:willingness to exert effort": {
+  "relation": "same",
+  "concept": "effort valuation"
+ },
+ "c:willingness to expend effort": {
+  "relation": "same",
+  "concept": "effort valuation"
+ },
+ "c:incidental encoding": {
+  "relation": "narrower",
+  "concept": "encoding"
+ },
+ "c:memory formation": {
+  "relation": "same",
+  "concept": "encoding"
+ },
+ "c:successful encoding": {
+  "relation": "same",
+  "concept": "encoding"
+ },
+ "c:successful memory encoding": {
+  "relation": "same",
+  "concept": "encoding"
+ },
+ "c:successful memory formation": {
+  "relation": "same",
+  "concept": "encoding"
+ },
+ "c:extinction recall": {
+  "relation": "narrower",
+  "concept": "extinction"
+ },
+ "c:fear extinction learning": {
+  "relation": "same",
+  "concept": "extinction"
+ },
+ "c:inhibitory learning": {
+  "relation": "same",
+  "concept": "extinction"
+ },
+ "c:humor comprehension and appreciation": {
+  "relation": "same",
+  "concept": "humor"
+ },
+ "c:automatic association": {
+  "relation": "same",
+  "concept": "association"
+ },
+ "c:implicit bias": {
+  "relation": "narrower",
+  "concept": "attitude"
+ },
+ "c:implicit cognition": {
+  "relation": "drop",
+  "concept": null
+ },
+ "c:implicit evaluation": {
+  "relation": "same",
+  "concept": "implicit attitude"
+ },
+ "c:implicit preference": {
+  "relation": "same",
+  "concept": "implicit attitude"
+ },
+ "c:implicit self esteem": {
+  "relation": "narrower",
+  "concept": "self evaluation"
+ },
+ "c:strength of association": {
+  "relation": "same",
+  "concept": "association"
+ },
+ "c:implicit emotional processing": {
+  "relation": "narrower",
+  "concept": "emotional processing"
+ },
+ "c:implicit agency": {
+  "relation": "same",
+  "concept": "agency"
+ },
+ "c:implicit sense of agency": {
+  "relation": "same",
+  "concept": "agency"
+ },
+ "c:intentional action": {
+  "relation": "same",
+  "concept": "voluntary action"
+ },
+ "c:intentional binding": {
+  "relation": "narrower",
+  "concept": "agency"
+ },
+ "c:intentional binding effect": {
+  "relation": "same",
+  "concept": "intentional binding"
+ },
+ "c:temporal binding": {
+  "relation": "same",
+  "concept": "intentional binding"
+ },
+ "c:voluntary action": {
+  "relation": "narrower",
+  "concept": "action initiation"
+ },
+ "c:memory trace": {
+  "relation": "drop",
+  "concept": null
+ },
+ "c:prediction error": {
+  "relation": "narrower",
+  "concept": "learning"
+ },
+ "c:exploration": {
+  "relation": "narrower",
+  "concept": "decision making"
+ },
+ "c:attentional breadth": {
+  "relation": "narrower",
+  "concept": "attention"
+ },
+ "c:global local": {
+  "relation": "drop",
+  "concept": null
+ },
+ "c:global processing": {
+  "relation": "narrower",
+  "concept": "holistic processing"
+ },
+ "c:local processing": {
+  "relation": "narrower",
+  "concept": "visual perception"
+ },
+ "c:phonological ability": {
+  "relation": "same",
+  "concept": "phonological processing"
+ },
+ "c:phonological memory": {
+  "relation": "same",
+  "concept": "phonological working memory"
+ },
+ "c:phonological short term memory": {
+  "relation": "same",
+  "concept": "phonological working memory"
+ },
+ "c:phonological storage": {
+  "relation": "same",
+  "concept": "phonological loop"
+ },
+ "c:gustatory function": {
+  "relation": "same",
+  "concept": "gustatory perception"
+ },
+ "c:odor identification": {
+  "relation": "same",
+  "concept": "olfactory perception"
+ },
+ "c:olfactory ability": {
+  "relation": "same",
+  "concept": "olfactory perception"
+ },
+ "c:olfactory dysfunction": {
+  "relation": "drop",
+  "concept": null
+ },
+ "c:olfactory function": {
+  "relation": "same",
+  "concept": "olfactory perception"
+ },
+ "c:olfactory identification": {
+  "relation": "same",
+  "concept": "olfactory perception"
+ },
+ "c:olfactory performance": {
+  "relation": "same",
+  "concept": "olfactory perception"
+ },
+ "c:olfactory threshold": {
+  "relation": "same",
+  "concept": "olfactory perception"
+ },
+ "c:sense of smell": {
+  "relation": "same",
+  "concept": "olfaction"
+ },
+ "c:working memory span": {
+  "relation": "same",
+  "concept": "working memory"
+ },
+ "c:verbal working memory": {
+  "relation": "narrower",
+  "concept": "working memory"
+ },
+ "c:lexical competition": {
+  "relation": "narrower",
+  "concept": "lexical selection"
+ },
+ "c:semantic interference": {
+  "relation": "narrower",
+  "concept": "interference"
+ },
+ "c:agreeableness": {
+  "relation": "drop",
+  "concept": null
+ },
+ "c:cooperative behavior": {
+  "relation": "same",
+  "concept": "cooperation"
+ },
+ "c:reciprocal altruism": {
+  "relation": "same",
+  "concept": "reciprocity"
+ },
+ "c:social dilemma": {
+  "relation": "narrower",
+  "concept": "social decision making"
+ },
+ "c:intention retrieval": {
+  "relation": "narrower",
+  "concept": "prospective memory"
+ },
+ "c:preparatory attentional process": {
+  "relation": "narrower",
+  "concept": "prospective memory"
+ },
+ "c:preparatory attentional processing": {
+  "relation": "same",
+  "concept": "preparatory attentional process"
+ },
+ "c:retrospective memory": {
+  "relation": "same",
+  "concept": "episodic memory"
+ },
+ "c:self initiated": {
+  "relation": "drop",
+  "concept": null
+ },
+ "c:spontaneous retrieval": {
+  "relation": "narrower",
+  "concept": "memory retrieval"
+ },
+ "c:strategic monitoring": {
+  "relation": "narrower",
+  "concept": "prospective memory"
+ },
+ "c:central attention": {
+  "relation": "same",
+  "concept": "central executive"
+ },
+ "c:central bottleneck": {
+  "relation": "narrower",
+  "concept": "response selection"
+ },
+ "c:central processing": {
+  "relation": "same",
+  "concept": "central executive"
+ },
+ "c:cognitive slack": {
+  "relation": "drop",
+  "concept": null
+ },
+ "c:parallel processing": {
+  "relation": "drop",
+  "concept": null
+ },
+ "c:processing bottleneck": {
+  "relation": "same",
+  "concept": "central bottleneck"
+ },
+ "c:response selection bottleneck": {
+  "relation": "same",
+  "concept": "central bottleneck"
+ },
+ "c:response selection stage": {
+  "relation": "same",
+  "concept": "response selection"
+ },
+ "c:ability to sustain attention": {
+  "relation": "same",
+  "concept": "sustained attention"
+ },
+ "c:behavioral alertness": {
+  "relation": "same",
+  "concept": "alertness"
+ },
+ "c:lapses in attention": {
+  "relation": "same",
+  "concept": "inattention"
+ },
+ "c:mental fatigue": {
+  "relation": "narrower",
+  "concept": "fatigue"
+ },
+ "c:sustained alertness": {
+  "relation": "same",
+  "concept": "sustained attention"
+ },
+ "c:sustained vigilant attention": {
+  "relation": "same",
+  "concept": "sustained attention"
+ },
+ "c:conscious recollection": {
+  "relation": "same",
+  "concept": "recollection"
+ },
+ "c:familiarity based recognition": {
+  "relation": "same",
+  "concept": "familiarity"
+ },
+ "c:memory strength": {
+  "relation": "drop",
+  "concept": null
+ },
+ "c:retrieval of contextual detail": {
+  "relation": "same",
+  "concept": "recollection"
+ },
+ "c:creative ability": {
+  "relation": "narrower",
+  "concept": "problem solving"
+ },
+ "c:insight problem solving": {
+  "relation": "narrower",
+  "concept": "problem solving"
+ },
+ "c:remote association": {
+  "relation": "narrower",
+  "concept": "creative ability"
+ },
+ "c:remote associative ability": {
+  "relation": "same",
+  "concept": "remote association"
+ },
+ "c:hazard perception": {
+  "relation": "same",
+  "concept": "risk perception"
+ },
+ "c:verbal short term memory": {
+  "relation": "narrower",
+  "concept": "short term memory"
+ },
+ "c:swallowing function": {
+  "relation": "narrower",
+  "concept": "motor control"
+ },
+ "c:memory control": {
+  "relation": "same",
+  "concept": "memory suppression"
+ },
+ "c:memory inhibition": {
+  "relation": "same",
+  "concept": "memory suppression"
+ },
+ "c:memory suppression": {
+  "relation": "narrower",
+  "concept": "inhibition"
+ },
+ "c:retrieval inhibition": {
+  "relation": "same",
+  "concept": "memory suppression"
+ },
+ "c:retrieval suppression": {
+  "relation": "same",
+  "concept": "memory suppression"
+ },
+ "c:suppression induced forgetting": {
+  "relation": "narrower",
+  "concept": "intentional forgetting"
+ },
+ "c:thought suppression": {
+  "relation": "narrower",
+  "concept": "suppression"
+ },
+ "c:processing fluency": {
+  "relation": "same",
+  "concept": "perceptual fluency"
+ },
+ "c:model based": {
+  "relation": "narrower",
+  "concept": "reinforcement learning"
+ },
+ "c:model free": {
+  "relation": "narrower",
+  "concept": "reinforcement learning"
+ },
+ "c:visual function": {
+  "relation": "same",
+  "concept": "visual perception"
+ },
+ "c:visual processing speed": {
+  "relation": "narrower",
+  "concept": "processing speed"
+ },
+ "c:cheater detection": {
+  "relation": "narrower",
+  "concept": "social cognition"
+ },
+ "c:abstraction": {
+  "relation": "same",
+  "concept": "rule abstraction"
+ },
+ "c:concept formation": {
+  "relation": "narrower",
+  "concept": "categorization"
+ },
+ "c:frontal lobe": {
+  "relation": "drop",
+  "concept": null
+ },
+ "c:strategic planning": {
+  "relation": "same",
+  "concept": "planning"
+ },
+ "c:word learning": {
+  "relation": "narrower",
+  "concept": "learning"
+ }
+}
