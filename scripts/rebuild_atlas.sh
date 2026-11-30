@@ -1,8 +1,8 @@
 #!/bin/bash
-# The atlas rebuild, docs/REBUILD.md steps 1-7, as one sequence. Run on beast:
+# The atlas rebuild, docs/REBUILD.md steps 1-7, as one sequence; publishing (step 8) is not in it. Run on beast:
 #   scripts/rebuild_atlas.sh BUILD_DIR [LAST_STEP]
 # Each step writes into BUILD_DIR and is skipped when its output exists, so a rerun resumes. LAST_STEP stops after
-# that step (export_contrasts, carry, corpus, constructs, modality, normalize, pool, authors, corrections, fits, maps, release).
+# that step (export_contrasts, carry, corpus, constructs, modality, normalize, pool, authors, corrections, fits, release, maps).
 # Inputs are the variables below; override them in the environment for a new export (records-v4c).
 set -euo pipefail
 B=$(realpath -m "$1"); LAST=${2:-release}
@@ -107,6 +107,25 @@ fits() {
   for gs in ${GPU_PAIRS:-0,1 2,3}; do worker "$gs" & sleep 2; done; wait
   [ "$(ls fits/seeds/*_n.npy | wc -l)" -eq 100 ] && [ "$(ls fits/boot/*_n.npy | wc -l)" -eq 50 ] && touch fits/done
 }
+# 7. release tables: tasks, contrasts (task and identity), concepts, their relations, every analysis
+release() { cca export-release --corpus-dir . --corpus corpus_w_B_release.json --identities export/export.tsv.identities.jsonl \
+  --constructs constructs/analysis_constructs.json --cogat "$CH/cogat_concepts.json" --inventory "$INVENTORY" \
+  --connect "$PR/atm/cogat_connect.json" --proposals "$PR/atm/audit/proposals.json" "$PR/atm/audit/proposals2.json" --out tables; }
+# 7. maps and page data (the release's release_wB30_post2.sh): construct and task maps from the ensemble, MKDAChi2,
+# contrast maps on the release tables' contrasts, networks, analysis listings (names read from Neurostore's public API,
+# cached; the release's cache seeds it)
+maps() {
+  local C=corpus_w_B_release.json M=maps/K30 O=page_data
+  export CUDA_VISIBLE_DEVICES="" OMP_NUM_THREADS=24 PYTHONPATH=$TN
+  mkdir -p maps; [ -d maps/neurostore_names ] || cp -r "$PR/atm/maps_release/neurostore_names" maps/
+  "$TNPY" "$PR/code/construct_maps_ensemble.py" $C fits/seeds $M fits/boot
+  "$TNPY" "$PR/code/export_taxonomy.py" $C $M "$PR/vocab/vocab_v0.json" $O
+  "$TNPY" "$PR/code/export_contrast_maps.py" $C tables maps/contrasts_mkda $O $O/taxonomy.json
+  "$TNPY" "$PR/code/contrast_model_maps.py" $C tables maps/contrasts_mkda fits/seeds maps/K30_contrasts $O
+  "$TNPY" "$PR/code/export_networks.py" $C $M fits/seeds $O/taxonomy.json $O
+  "$TNPY" "$PR/code/export_analyses.py" $C $O/taxonomy.json maps/neurostore_names $O
+  touch maps/done
+}
 
 step export_contrasts export/export.tsv.summary.json
 step carry carry/carry_over.summary.json
@@ -118,3 +137,5 @@ step pool constructs/pool_constructs.summary.json
 step authors corpus_authors.json
 step corrections corpus_w_B_release.json
 step fits fits/done
+step release tables/summary.json
+step maps maps/done
