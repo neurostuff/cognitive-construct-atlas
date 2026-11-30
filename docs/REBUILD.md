@@ -120,7 +120,7 @@ result is keyed by `(stem, compared)`. Design and measurements: docs/V4_CONTRAST
   literature papers (58.7M sentences). Both are the claims benchmark's, record for record (files are written in worker
   order, so compare them as sets).
 
-## 4. Benchmark (`bench`, ~10 min)
+## 4. Benchmark (`bench`, ~20 min)
 
 ```bash
 construct-atlas bench-constructs --corpus-dir $PILOT/atm --corpus corpus_w_B.json --identities export/export.tsv.identities.jsonl \
@@ -133,6 +133,9 @@ Every construct source scored on the carried analyses whose release constructs w
 paper left out, thresholds tuned on one half of the papers and reported on the other. **Check:** each level
 `pool-constructs` uses (identity pool, coarse, literature claims) still beats the task on the held-out half
 (`bench/bench.json`); a level that does not is a design question for James, not a parameter to retune here.
+Shakedown, held-out release score: task 0.200, identity pool 0.209, coarse gated 0.237, pool > coarse > literature
+0.242, as in docs/V4_CONTRASTS.md §5; the build's own stance labels match the benchmark's on 213,116 of 213,121 items
+and give the same constructs per analysis.
 
 ## 5. Base corpus, task constructs and the hierarchy (`corpus`, `constructs`, `modality`, `normalize`; ~1 min)
 
@@ -226,7 +229,9 @@ are idle. A rerun queues only the fits not yet written.
   0-1 only.
 - **Check:** the ensemble summary of step 8's `construct_maps_ensemble.py` (most typical seed, networks recurring in
   >= 80% of seeds, construct reliability, seed and bootstrap bands) against the release's (`release_wB30_post2.log`:
-  12 of 30 networks recurring, reliability median 0.862, bootstrap band median width 4.344).
+  12 of 30 networks recurring, reliability median 0.862, bootstrap band median width 4.344). Shakedown, on its 6 seeds
+  and 2 bootstraps: 13 of 30 recurring, reliability median 0.862 (>= 0.8 for 73%, release 76%), enrichment median
+  0.599 (0.610); its bands are not comparable with so few fits.
 
 ## 8. Release tables, maps and page data (`release`, `maps`)
 
@@ -247,6 +252,11 @@ and `contrast_model_maps.py` (maps of every contrast in the release tables with 
   (`<id>#<record analysis>`), links its Neurostore analysis, and gives the construct source of step 6. Shakedown:
   54,984 analyses, 46,819 with a contrast, 30,867 contrasts (release 12,602), 193 tasks of which 8 provisional (218,
   78), 1,041 concepts, 711 in the Cognitive Atlas (742), 109,019 contrast-concept assertions (35,438).
+- **Maps and page data** (`maps/`, `page_data/`), shakedown: construct maps for 1,041 constructs (release 1,013), task
+  maps for 202 tasks; MKDAChi2 for 1,027 constructs and 194 tasks; contrast maps for 110 of the 30,867 contrasts in 51
+  tasks (release 208 of 12,602 in 73; identities split what the hub's signatures pooled), contrast model reliability
+  median 0.942 (0.948); analysis listings for 54,984 analyses in 15,196 studies, no name missing. ~55 min on CPU.
+- **Check:** `export_analyses.py`'s counts differing from the page's (shakedown: 0 constructs, 0 tasks).
 
 ## 9. Publish (James approves)
 
