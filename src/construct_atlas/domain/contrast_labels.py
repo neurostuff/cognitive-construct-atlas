@@ -3,9 +3,10 @@ reading the identity's context (`contrast-context`).
 
 Sample (`allocate`, `draw`): identities stratified by task family and text coverage. Families get a square-root share
 of SAMPLE_SIZE with at least MIN_PER_FAMILY each; within a family, coverages get COVERAGE_SHARE, which oversamples the
-record-only and no-text identities; no paper is shown in more than PER_PAPER identities. A check set is drawn the same
-way from identities whose analyses carry contrast-level constructs, to measure the labels against them. Items are split
-by paper (`splits`): papers shown together share a split.
+record-only and no-text identities; no paper is shown in more than PER_PAPER identities. A check set of CHECK_SIZE,
+by family alone (at least MIN_PER_FAMILY_CHECK each), is drawn from identities whose analyses carry contrast-level
+constructs, to measure the labels against them. Items are split by paper (`splits`): papers shown together share a
+split.
 
 The labeller reads the full text (`contrast-context`'s `full`) of up to SHOWN analyses of the identity, from different
 papers (`shown`), and judges candidates (`candidates`): the task's constructs, the concepts one kind-of step above and
@@ -41,7 +42,7 @@ PER_PAPER, SHOWN, NEGATIVES = 2, 3, 2
 #: with dozens of constructs across the literature: the labeller judges the CHILDREN children per task construct and
 #: the CREDITED constructs with the most papers or articles
 CHILDREN, CREDITED = 2, 5
-SPLITS = (("train", 0.8), ("val", 0.9), ("test", 1.0))
+SPLITS = (("train", 0.8), ("val", 0.9), ("test", 1.0))     # cumulative
 MIXED = "mixed"
 VERDICTS = ("fits", "too broad", "too narrow", "no")
 SOURCE_ORDER = ("task", "parent", "child", "claim sentence", "claims credit", "negative")
