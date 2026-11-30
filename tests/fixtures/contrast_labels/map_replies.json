@@ -1,0 +1,27 @@
+[
+ {
+  "prompt": "P1. \"mentalizing\" (from: \"For mentalizing ROIs, an effect of interaction type was found in three ROIs.\")\n   N1. mentalization: the ability to understand the mental state, of oneself or others, that underlies overt behaviour.\n   N2. mental arithmetic: mathematical calculations done mentally, without writing them down.\n   N3. mental fatigue\n   N4. mental imagery: is an experience that, on most occasions, significantly resembles the experience of perceiving (through any of the senses) of some object, event, or scene, but occurs when the relevant object, event, or scene is not actually present to the senses.\n   N5. mental models\n   N6. mental representation: a presentation to the mind in the form of an idea or image.\n   N7. mental rotation: Ability to rotate an object in one&#39;s mind; ability to make perceptual judgments on a new spatial configuration of an object.\n   N8. mental transformation\n   N9. mental number line\n   N10. mental state decoding\n   N11. understanding mental states: The ability to make judgments and/or attributions about the mental state of other animate entities that allows one to predict or interpret their behaviors. Mental state refers to intentions, beliefs, desires, and emotions.\n\nP2. \"Post-error behavioral adjustment\" (from: \"One occipital cluster was more associated with the oPES generated in the Non-Human than Human condition in the Individual goal condition.\")\n   N1. behavioral flexibility\n   N2. behavioral inhibition: Disambiguation\n   N3. error detection: Processes that identify when an error has been made.\n   N4. error signal: An event following error detection, in which a sign is relayed notifying the advent of an error.\n   N5. prediction error\n   N6. prosocial behavior\n   N7. sharing behavior\n   N8. behavioral approach system: in reinforcement sensitivity theory, the physiological mechanism believed to control appetitive motivation. It is theorized to be sensitive to signals of reward, nonpunishment, and escape from punishment. Activity in this system causes the individual to begin (or to increase) movement ...\n   N9. behavioral inhibition (cognitive): Often used as a synonym of &#34;response inhibition&#34; to describe the inhibition of actions.\n   N10. monetary reward prediction error: the difference between expected and received monetary reward\n\nP3. \"temporal orienting\" (from: \"the cue was used to predict the time of the target and thus served as a temporal orienting cue.\")\n   N1. orienting\n   N2. body orientation: perception of the orientation of the body overall relative to other objects in the environment\n   N3. endogenous orienting\n   N4. orienting response\n   N5. reflexive orienting\n   N6. temporal attention\n   N7. temporal categorization: categorization of events in terms of past, present and future\n   N8. temporal cognition: the processing of perceiving the flow-of-time and the temporal characteristics of world phenomena\n   N9. temporal discrimination: Recognition of relative differences between the durations of two or more comparable events, stimuli, and actions.\n   N10. temporal distance: the processing about inferring distance in time\n   N11. temporal sensitivity\n   N12. visual orientation: use of visual stimulus information in perceiving orientation thereof or of the self\n   N13. voluntary orienting\n   N14. far temporal distance: evaluative representation of an event far in time\n   N15. near temporal distance: evaluative representation of an event near in time\n",
+  "reply": {
+   "mappings": [
+    {
+     "id": "P1",
+     "node": "N1",
+     "match": "same",
+     "new": false
+    },
+    {
+     "id": "P2",
+     "node": "N1",
+     "match": "broader",
+     "new": true
+    },
+    {
+     "id": "P3",
+     "node": "N6",
+     "match": "same",
+     "new": false
+    }
+   ]
+  }
+ }
+]

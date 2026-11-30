@@ -15,8 +15,8 @@ import statistics
 from typing import Any, Iterable, Mapping, Optional, Sequence
 
 from ..domain.claims import RecordScope, reverse, scan, side_names, words
-from ..domain.contrast_context import (Sentence, Target, mentions, needs_context, orient, ranked, target_name,
-                                      texts)
+from ..domain.contrast_context import (WITHOUT_OWN, Sentence, Target, mentions, needs_context, orient, ranked,
+                                      target_name, texts)
 from ..domain.contrast_identity import ContrastIdentity, identity
 from ..ports.catalogs import TaskInventory
 from ..ports.contrast_context import PaperText, RecordAnalyses, TaskConstructs, Tokens
@@ -125,10 +125,12 @@ class ContrastContext:
         self.task_constructs, self.sink = task_constructs, sink
 
     def run(self, constructs: Mapping[str, Mapping[str, Any]], identities: Iterable[Mapping[str, Any]],
-            tasks: Iterable[Mapping[str, Any]], terms: Mapping[str, Sequence[str]], workers: int) -> dict[str, Any]:
+            tasks: Iterable[Mapping[str, Any]], terms: Mapping[str, Sequence[str]], workers: int,
+            sources: Iterable[str] = WITHOUT_OWN) -> dict[str, Any]:
         """constructs: a `pool-constructs` output; identities: the export's identity records; tasks: the inventory's
-        tasks (names and patterns); terms: the claims search's construct terms (`claim-targets` terms.json)"""
-        wanted = needs_context(constructs)
+        tasks (names and patterns); terms: the claims search's construct terms (`claim-targets` terms.json); sources:
+        the pooling sources whose analyses get a context (`needs_context`)"""
+        wanted = needs_context(constructs, sources)
         by_paper: dict[str, list] = collections.defaultdict(list)
         for r in identities:
             if r["analysis"] in wanted:

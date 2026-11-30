@@ -160,6 +160,9 @@ def test_needs_context_takes_the_own_rule_left_to_its_task():
             "JBtddmACfSZE": {"rule": "own", "source": "task"},
             "ahaYKv2peWa7": {"rule": "deactivation", "source": "deactivation"}}
     assert needs_context(pool) == {"hR8YBsUp9v7r", "JBtddmACfSZE"}
+    # the labeller's check set: own-rule analyses with carried constructs, not a task-rule one
+    assert needs_context(pool, ["carried"]) == {"E9mQsiyythAe"}
+    assert needs_context({**pool, "x": {"rule": "task", "source": "carried"}}, ["carried"]) == {"E9mQsiyythAe"}
 
 
 #: the features of a_analysis_7c643d081044e732 (positive contingency effect) as Neurostore computes them

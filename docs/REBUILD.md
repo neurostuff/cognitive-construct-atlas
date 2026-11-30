@@ -158,6 +158,37 @@ record (task-design-v4), not from the contrast hub. Three commands; the author r
      (`contrast_hub/v7/stance_ft_model`, no retrain needed), `cond_pool.py` across papers;
    - Claude attribution per identity, one reading for all its analyses (James approves the run).
 
+6. **Labels for the contrast-to-construct model**, for the analyses step 3 leaves with their task's constructs or none
+   (run on beast, labelling on the laptop where `codex login` is):
+
+   ```bash
+   construct-atlas contrast-context --pool constructs/analysis_constructs.json --identities export.tsv.identities.jsonl \
+       --records RECORDS_DIR --catalog CATALOG.sqlite --inventory INV --terms claims/terms.json --tokenizer tokenizer.json \
+       --corpus-dir . --task-corpus corpus_w_B_release.json --out context/contrast_context.jsonl
+   construct-atlas contrast-context ... --sources carried --out context-carried/contrast_context.jsonl
+   construct-atlas label-sample --contexts context/contrast_context.jsonl --check-contexts context-carried/contrast_context.jsonl \
+       --pool constructs/analysis_constructs.json --corpus-dir . --corpus corpus_w_B_release.json --inventory INV \
+       --terms claims/terms.json --claims claims/items_lit.jsonl:claims/lit_pred.json \
+       --cogat legacy/contrast_hub/cogat_concepts.json --out labels/items.jsonl
+   scripts/label_contrasts.sh labels/items.jsonl labels/run EFFORT        # resumable; stops at a spent Codex limit
+   construct-atlas label-map --labels labels/run --corpus-dir . --corpus corpus_w_B_release.json --terms claims/terms.json \
+       --cogat legacy/contrast_hub/cogat_concepts.json --model gpt-6.1-sol --effort low
+   construct-atlas label-score --items labels/items.jsonl --labels labels/run --corpus-dir . --corpus corpus_w_B_release.json
+   ```
+
+   `contrast-context` writes each identity's record and paper text (`domain/contrast_context.py`); `--sources carried`
+   does the same for the analyses with carried constructs, the labels' check set. `label-sample` draws 2,000 identities
+   (families by square root, at least 20 each; within a family 60% with paper sentences, 25% record only, 15% no
+   text) and 150 check-set identities, at most 2 per paper, split 80/10/10 by paper. Each item holds up to 3 analyses
+   from different papers and its candidates: the task's constructs, their kind-of parents, their 2 children with the
+   most papers, the constructs its claim sentences name, the 5 the literature claims credit most, and 2 unrelated
+   constructs of its family's tasks (`domain/contrast_labels.py`). The labeller judges each candidate fits, too broad,
+   too narrow or no, with a quote, and proposes constructs no candidate names. `label-map` maps each proposal onto an
+   existing node, by name or by the reader choosing among the 15 nodes with the most similar names (the same
+   construct, or the nearest broader one), and flags the ones that are constructs the hierarchy lacks. `label-score`
+   reports what is labelled and left, the check set's agreement with its carried constructs, and every proposal with
+   its mapping (`proposals.json`, the new constructs first).
+
 Retired with the hub: signatures and lexicon, `corpus_assign.json`, `key_coverage.py`, the NuExtract3 contrast
 normalizer (`ft_v2`): task-design-v4 does their work on the v3 vocabulary.
 

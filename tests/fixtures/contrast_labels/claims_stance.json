@@ -1,0 +1,738 @@
+{
+ "3bebsovgamq5:145|3": {
+  "anxiety": {
+   "label": "A",
+   "p": 0.822
+  }
+ },
+ "3bebsovgamq5:152|6": {
+  "anxiety": {
+   "label": "A",
+   "p": 0.999
+  }
+ },
+ "3bebsovgamq5:153|7": {
+  "anxiety": {
+   "label": "A",
+   "p": 0.954
+  }
+ },
+ "3bebsovgamq5:174|8": {
+  "anxiety": {
+   "label": "A",
+   "p": 0.951
+  }
+ },
+ "3bebsovgamq5:184|9": {
+  "arousal": {
+   "label": "A",
+   "p": 0.997
+  },
+  "negative emotions": {
+   "label": "A",
+   "p": 0.999
+  }
+ },
+ "3ciffkjirp2y:33|0": {
+  "disengagement": {
+   "label": "A",
+   "p": 1.0
+  }
+ },
+ "3ciffkjirp2y:76|2": {
+  "disengagement": {
+   "label": "A",
+   "p": 0.999
+  }
+ },
+ "3wzpdgyfoykh:223|7": {
+  "orienting": {
+   "label": "A",
+   "p": 0.995
+  }
+ },
+ "3wzpdgyfoykh:275|9": {
+  "orienting": {
+   "label": "A",
+   "p": 0.999
+  }
+ },
+ "3wzpdgyfoykh:277|10": {
+  "orienting": {
+   "label": "A",
+   "p": 0.999
+  }
+ },
+ "3wzpdgyfoykh:27|0": {
+  "orienting": {
+   "label": "B",
+   "p": 0.999
+  }
+ },
+ "3wzpdgyfoykh:323|11": {
+  "orienting": {
+   "label": "B",
+   "p": 0.966
+  }
+ },
+ "3wzpdgyfoykh:92|5": {
+  "orienting": {
+   "label": "A",
+   "p": 0.999
+  }
+ },
+ "4o73cmnumwda:382|2": {
+  "alerting": {
+   "label": "B",
+   "p": 0.983
+  }
+ },
+ "5wlxpntduwgq:11|0": {
+  "attentional disengagement": {
+   "label": "A",
+   "p": 1.0
+  }
+ },
+ "6cftc7myabjn:147|3": {
+  "orienting": {
+   "label": "B",
+   "p": 0.805
+  }
+ },
+ "6cftc7myabjn:152|4": {
+  "orienting": {
+   "label": "B",
+   "p": 0.845
+  }
+ },
+ "6ehfcrac4lto:52|0": {
+  "perceived duration": {
+   "label": "B",
+   "p": 0.977
+  }
+ },
+ "6ehfcrac4lto:91|1": {
+  "attentional capture": {
+   "label": "B",
+   "p": 0.999
+  }
+ },
+ "6f2iixoo65qy:123|0": {
+  "attentional bias": {
+   "label": "B",
+   "p": 0.999
+  }
+ },
+ "6f2iixoo65qy:174|1": {
+  "attentional bias": {
+   "label": "A",
+   "p": 0.998
+  }
+ },
+ "6f2iixoo65qy:208|2": {
+  "attentional bias": {
+   "label": "A",
+   "p": 0.997
+  }
+ },
+ "6foso7yuiksj:192|18": {
+  "disengagement": {
+   "label": "A",
+   "p": 0.999
+  },
+  "orienting": {
+   "label": "B",
+   "p": 0.996
+  }
+ },
+ "6foso7yuiksj:193|19": {
+  "attentional orienting": {
+   "label": "A",
+   "p": 0.999
+  },
+  "disengagement": {
+   "label": "A",
+   "p": 0.999
+  }
+ },
+ "6hfsymvswpgw:170|14": {
+  "attentional bias": {
+   "label": "A",
+   "p": 0.995
+  }
+ },
+ "6nqhhjiqqxvf:253|3": {
+  "fear": {
+   "label": "B",
+   "p": 0.477
+  }
+ },
+ "7zk4bhfcbzov:83|0": {
+  "inhibitory control": {
+   "label": "A",
+   "p": 1.0
+  }
+ },
+ "a6nhos7bkozv:175|0": {
+  "attentional allocation": {
+   "label": "B",
+   "p": 0.994
+  },
+  "top down goal directed processes": {
+   "label": "B",
+   "p": 0.995
+  }
+ },
+ "a6nhos7bkozv:190|1": {
+  "attentional orienting": {
+   "label": "A",
+   "p": 0.999
+  }
+ },
+ "afjnvs5sl5pm:41|0": {
+  "attentional load": {
+   "label": "A",
+   "p": 0.945
+  }
+ },
+ "ckfmlep4lbo6:80|0": {
+  "disengagement": {
+   "label": "A",
+   "p": 0.947
+  }
+ },
+ "d377dqthj5sj:75|2": {
+  "disengagement": {
+   "label": "A",
+   "p": 0.999
+  }
+ },
+ "dh4fwt6jbubo:46|0": {
+  "attentional disengagement": {
+   "label": "A",
+   "p": 0.999
+  }
+ },
+ "dh4fwt6jbubo:50|1": {
+  "attentional deployment": {
+   "label": "A",
+   "p": 0.999
+  }
+ },
+ "dkywnbvmpu7q:222|1": {
+  "attentional cost": {
+   "label": "A",
+   "p": 1.0
+  }
+ },
+ "dnitycz7abou:189|0": {
+  "attentional bias": {
+   "label": "A",
+   "p": 0.584
+  }
+ },
+ "e4bh5ng52dlz:116|2": {
+  "orienting": {
+   "label": "A",
+   "p": 0.868
+  }
+ },
+ "e4bh5ng52dlz:118|3": {
+  "orienting": {
+   "label": "A",
+   "p": 0.742
+  }
+ },
+ "e4bh5ng52dlz:138|4": {
+  "orienting": {
+   "label": "A",
+   "p": 0.997
+  }
+ },
+ "e4bh5ng52dlz:167|6": {
+  "orienting": {
+   "label": "B",
+   "p": 0.981
+  }
+ },
+ "er3kt556rlgm:238|2": {
+  "attentional capture": {
+   "label": "B",
+   "p": 0.999
+  }
+ },
+ "er3kt556rlgm:598|5": {
+  "attentional capture": {
+   "label": "B",
+   "p": 0.999
+  }
+ },
+ "er7n2ulxqhky:174|1": {
+  "effort": {
+   "label": "A",
+   "p": 0.97
+  }
+ },
+ "er7n2ulxqhky:239|3": {
+  "expectations": {
+   "label": "B",
+   "p": 0.819
+  }
+ },
+ "er7n2ulxqhky:73|0": {
+  "disengagement": {
+   "label": "B",
+   "p": 0.781
+  }
+ },
+ "fchmopf56fba:139|4": {
+  "updating": {
+   "label": "A",
+   "p": 0.999
+  }
+ },
+ "fchmopf56fba:213|6": {
+  "updating": {
+   "label": "A",
+   "p": 0.957
+  }
+ },
+ "fchmopf56fba:323|8": {
+  "updating": {
+   "label": "A",
+   "p": 0.993
+  }
+ },
+ "ffvih5fyhhw5:161|3": {
+  "inhibition of return": {
+   "label": "A",
+   "p": 0.9
+  }
+ },
+ "fh45sos2so4a:108|2": {
+  "anxiety": {
+   "label": "unrelated",
+   "p": 0.999
+  },
+  "orienting": {
+   "label": "B",
+   "p": 0.998
+  }
+ },
+ "fh45sos2so4a:321|3": {
+  "anxiety": {
+   "label": "B",
+   "p": 0.643
+  }
+ },
+ "fh45sos2so4a:59|1": {
+  "mental effort": {
+   "label": "A",
+   "p": 0.999
+  },
+  "orienting": {
+   "label": "A",
+   "p": 0.998
+  }
+ },
+ "fizslqges75j:132|1": {
+  "avoidance": {
+   "label": "A",
+   "p": 0.984
+  }
+ },
+ "fizslqges75j:138|2": {
+  "avoidance": {
+   "label": "B",
+   "p": 0.966
+  }
+ },
+ "fizslqges75j:234|3": {
+  "disengagement": {
+   "label": "A",
+   "p": 0.999
+  }
+ },
+ "fizslqges75j:285|4": {
+  "disengagement": {
+   "label": "A",
+   "p": 0.999
+  }
+ },
+ "fizslqges75j:35|0": {
+  "attentional orienting": {
+   "label": "B",
+   "p": 0.999
+  }
+ },
+ "fqjcdky47mz2:120|0": {
+  "disengagement": {
+   "label": "A",
+   "p": 0.478
+  }
+ },
+ "goi2jjyvi3h4:20|0": {
+  "attentional allocation": {
+   "label": "B",
+   "p": 0.999
+  }
+ },
+ "hsou5vpxbgse:273|3": {
+  "inhibition of return": {
+   "label": "A",
+   "p": 0.999
+  }
+ },
+ "htsirxrbpyte:216|0": {
+  "inhibition of return": {
+   "label": "B",
+   "p": 0.999
+  }
+ },
+ "i2eut6e6vltw:166|4": {
+  "inhibition of return": {
+   "label": "A",
+   "p": 0.929
+  }
+ },
+ "ixp4gsmbwwta:176|0": {
+  "orienting": {
+   "label": "B",
+   "p": 0.984
+  }
+ },
+ "jedidcggoziz:161|0": {
+  "inhibition": {
+   "label": "B",
+   "p": 0.999
+  }
+ },
+ "kkwzoroeitw3:122|2": {
+  "attentional bias": {
+   "label": "B",
+   "p": 0.999
+  },
+  "disengagement": {
+   "label": "A",
+   "p": 0.999
+  }
+ },
+ "kkwzoroeitw3:171|4": {
+  "disengagement": {
+   "label": "A",
+   "p": 0.864
+  }
+ },
+ "kkwzoroeitw3:245|8": {
+  "reward": {
+   "label": "B",
+   "p": 0.607
+  }
+ },
+ "kkwzoroeitw3:31|0": {
+  "reward": {
+   "label": "B",
+   "p": 0.997
+  }
+ },
+ "km5yiwftrsag:234|1": {
+  "orienting": {
+   "label": "B",
+   "p": 0.996
+  }
+ },
+ "km5yiwftrsag:239|2": {
+  "attentional orienting": {
+   "label": "B",
+   "p": 0.999
+  }
+ },
+ "l7yksviiyscv:130|0": {
+  "attentional bias": {
+   "label": "A",
+   "p": 0.985
+  }
+ },
+ "l7yksviiyscv:131|1": {
+  "orienting": {
+   "label": "B",
+   "p": 0.999
+  },
+  "reward": {
+   "label": "B",
+   "p": 0.996
+  }
+ },
+ "l7yksviiyscv:132|2": {
+  "orienting": {
+   "label": "B",
+   "p": 0.994
+  },
+  "reward": {
+   "label": "B",
+   "p": 0.998
+  }
+ },
+ "l7yksviiyscv:138|3": {
+  "attentional bias": {
+   "label": "B",
+   "p": 0.57
+  }
+ },
+ "l7yksviiyscv:139|4": {
+  "orienting": {
+   "label": "B",
+   "p": 0.891
+  },
+  "reward": {
+   "label": "unrelated",
+   "p": 0.716
+  }
+ },
+ "lxmmjt6j53c4:255|8": {
+  "reward": {
+   "label": "A",
+   "p": 0.79
+  }
+ },
+ "mcq6k4spugyh:74|3": {
+  "inhibition": {
+   "label": "A",
+   "p": 0.538
+  },
+  "vigilance": {
+   "label": "unrelated",
+   "p": 0.976
+  }
+ },
+ "oigx454xbdkd:162|1": {
+  "inhibition": {
+   "label": "B",
+   "p": 0.999
+  }
+ },
+ "oigx454xbdkd:214|2": {
+  "inhibition": {
+   "label": "B",
+   "p": 0.999
+  }
+ },
+ "peduamogxnfl:155|3": {
+  "belief": {
+   "label": "A",
+   "p": 0.401
+  },
+  "learning": {
+   "label": "unrelated",
+   "p": 0.984
+  },
+  "orienting": {
+   "label": "B",
+   "p": 0.845
+  }
+ },
+ "peduamogxnfl:196|4": {
+  "attentional costs": {
+   "label": "B",
+   "p": 0.988
+  }
+ },
+ "pmx2fc7hcadw:25|1": {
+  "effort": {
+   "label": "A",
+   "p": 0.999
+  }
+ },
+ "pwu7ew7pmp4q:33|1": {
+  "attentional disengagement": {
+   "label": "A",
+   "p": 0.999
+  }
+ },
+ "rbh7nnlsoqhg:157|1": {
+  "facilitation and inhibition": {
+   "label": "A",
+   "p": 0.755
+  }
+ },
+ "rbh7nnlsoqhg:265|2": {
+  "learning": {
+   "label": "B",
+   "p": 0.999
+  }
+ },
+ "s4lctkyntqc5:85|0": {
+  "fear": {
+   "label": "B",
+   "p": 0.514
+  }
+ },
+ "s4lctkyntqc5:86|1": {
+  "avoidance": {
+   "label": "A",
+   "p": 0.995
+  },
+  "fear": {
+   "label": "unrelated",
+   "p": 0.985
+  }
+ },
+ "sfj5yoxqu5g5:391|0": {
+  "learning": {
+   "label": "B",
+   "p": 0.999
+  }
+ },
+ "sidjkobne6qy:146|2": {
+  "orienting": {
+   "label": "A",
+   "p": 0.998
+  }
+ },
+ "smt5yvfo76zh:92|0": {
+  "attentional bias": {
+   "label": "A",
+   "p": 0.999
+  }
+ },
+ "sppsa3vjqzha:197|1": {
+  "reward": {
+   "label": "A",
+   "p": 0.999
+  }
+ },
+ "srmbio2cmfo7:144|1": {
+  "inhibition": {
+   "label": "B",
+   "p": 0.997
+  }
+ },
+ "srmbio2cmfo7:166|2": {
+  "attentional orienting": {
+   "label": "B",
+   "p": 0.523
+  }
+ },
+ "sx3m63zxajjm:13|0": {
+  "orienting": {
+   "label": "B",
+   "p": 0.999
+  }
+ },
+ "sx3m63zxajjm:14|1": {
+  "voluntary orienting": {
+   "label": "B",
+   "p": 0.576
+  }
+ },
+ "sx3m63zxajjm:153|3": {
+  "attentional costs": {
+   "label": "B",
+   "p": 0.999
+  }
+ },
+ "u5bszgivl3q5:181|4": {
+  "reward": {
+   "label": "B",
+   "p": 0.792
+  }
+ },
+ "u5bszgivl3q5:198|5": {
+  "reward": {
+   "label": "B",
+   "p": 0.985
+  }
+ },
+ "u5bszgivl3q5:263|6": {
+  "expectation": {
+   "label": "B",
+   "p": 0.999
+  },
+  "motivation": {
+   "label": "unrelated",
+   "p": 0.746
+  },
+  "reward": {
+   "label": "B",
+   "p": 0.999
+  }
+ },
+ "wi35czbsvt2u:225|1": {
+  "risk": {
+   "label": "B",
+   "p": 0.99
+  }
+ },
+ "wyj2njm6nmdv:39|1": {
+  "disengagement": {
+   "label": "A",
+   "p": 0.999
+  }
+ },
+ "x2yervxqlfpi:147|2": {
+  "orienting": {
+   "label": "B",
+   "p": 0.635
+  }
+ },
+ "xd3eyhsfe75d:54|0": {
+  "attentional biases": {
+   "label": "A",
+   "p": 0.965
+  }
+ },
+ "xujxlwhlsmft:306|2": {
+  "executive control": {
+   "label": "unrelated",
+   "p": 0.663
+  },
+  "orienting": {
+   "label": "B",
+   "p": 0.545
+  }
+ },
+ "y6vxamgf7t3c:154|4": {
+  "orienting and reorienting": {
+   "label": "A",
+   "p": 0.79
+  }
+ },
+ "y6vxamgf7t3c:51|1": {
+  "attentional capture": {
+   "label": "B",
+   "p": 0.999
+  },
+  "expectation": {
+   "label": "B",
+   "p": 0.999
+  }
+ },
+ "yaxgzsaakhg7:63|0": {
+  "orienting": {
+   "label": "A",
+   "p": 0.866
+  }
+ },
+ "ybo3jnafiwxd:122|3": {
+  "bottom up": {
+   "label": "B",
+   "p": 0.989
+  },
+  "top down": {
+   "label": "B",
+   "p": 0.748
+  }
+ },
+ "yl3iri2jp6ko:28|1": {
+  "orienting": {
+   "label": "B",
+   "p": 0.992
+  }
+ },
+ "ypiqnmeu5y4w:39|0": {
+  "suppression": {
+   "label": "A",
+   "p": 0.556
+  }
+ }
+}

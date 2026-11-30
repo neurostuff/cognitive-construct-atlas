@@ -30,7 +30,8 @@ from .authors import OWN
 from .claims import ANAPHOR, SECTIONS, TABLE, Scope, conditions, fold
 from .contrast_identity import ContrastIdentity, identity
 
-#: the pooling sources that leave an own-rule analysis without contrast-specific constructs (`own_source`)
+#: an own-rule analysis's pooling sources (`own_source`), and those that leave it without contrast-specific constructs
+OWN_SOURCES = ("carried", "pool", "coarse", "claims", "task", "none")
 WITHOUT_OWN = frozenset({"task", "none"})
 #: where `mentions` reads; the claims search also reads the introduction and abstract
 MENTION_SECTIONS = ("results", "discussion", "methods")
@@ -46,9 +47,12 @@ DESCRIPTION_TOKENS = 64
 MIN_NAME = 8
 
 
-def needs_context(constructs: Mapping[str, Mapping[str, Any]]) -> set[str]:
-    """the analyses of a `pool-constructs` output (`analysis_constructs.json`) left with their task's constructs or none"""
-    return {a for a, v in constructs.items() if v["rule"] == OWN and v.get("source") in WITHOUT_OWN}
+def needs_context(constructs: Mapping[str, Mapping[str, Any]], sources: Iterable[str] = WITHOUT_OWN) -> set[str]:
+    """the own-rule analyses of a `pool-constructs` output (`analysis_constructs.json`) whose constructs came from one
+    of `sources`: by default those left with their task's constructs or none; "carried" gives the analyses a labeller's
+    answers can be checked against"""
+    sources = frozenset(sources)
+    return {a for a, v in constructs.items() if v["rule"] == OWN and v.get("source") in sources}
 
 
 @dataclass(frozen=True)

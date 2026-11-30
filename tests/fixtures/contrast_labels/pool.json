@@ -1,0 +1,498 @@
+{
+ "3j28DXWm648u": {
+  "constructs": [
+   "c:attention shift",
+   "c:attentional bias",
+   "c:attentional disengagement",
+   "c:attentional engagement",
+   "c:attentional resources",
+   "c:disengagement",
+   "c:inhibition of return",
+   "c:spatial attention"
+  ],
+  "paper": "XBMckVrRxX4D",
+  "reason": "",
+  "rule": "own",
+  "source": "task"
+ },
+ "4NG4FonjZkpX": {
+  "constructs": [],
+  "paper": "4YWA8hTFnnBf",
+  "reason": "",
+  "rule": "own",
+  "source": "none"
+ },
+ "6uQVrPDLeiuu": {
+  "constructs": [],
+  "paper": "4YWA8hTFnnBf",
+  "reason": "",
+  "rule": "own",
+  "source": "none"
+ },
+ "8fKDcZYRngDT": {
+  "constructs": [],
+  "paper": "4YWA8hTFnnBf",
+  "reason": "",
+  "rule": "own",
+  "source": "none"
+ },
+ "8u5byyoVpQuN": {
+  "constructs": [],
+  "paper": "4YWA8hTFnnBf",
+  "reason": "",
+  "rule": "own",
+  "source": "none"
+ },
+ "9b7JLnDmNso2": {
+  "constructs": [
+   "c:attention shift",
+   "c:attentional bias",
+   "c:attentional disengagement",
+   "c:attentional engagement",
+   "c:attentional resources",
+   "c:disengagement",
+   "c:inhibition of return",
+   "c:spatial attention"
+  ],
+  "paper": "VeZLmG8XqHGq",
+  "reason": "",
+  "rule": "own",
+  "source": "task"
+ },
+ "AdyL45ZXBMgn": {
+  "constructs": [],
+  "paper": "4YWA8hTFnnBf",
+  "reason": "",
+  "rule": "own",
+  "source": "none"
+ },
+ "BRSfskH2g3ES": {
+  "constructs": [],
+  "paper": "4YWA8hTFnnBf",
+  "reason": "",
+  "rule": "own",
+  "source": "none"
+ },
+ "Bdqmm7vVXGAz": {
+  "constructs": [],
+  "paper": "4YWA8hTFnnBf",
+  "reason": "",
+  "rule": "own",
+  "source": "none"
+ },
+ "CTRahvMNbaBj": {
+  "constructs": [],
+  "paper": "Zk227z8q25J8",
+  "reason": "",
+  "rule": "own",
+  "source": "none"
+ },
+ "D92dew3fPpKm": {
+  "constructs": [],
+  "paper": "4YWA8hTFnnBf",
+  "reason": "",
+  "rule": "own",
+  "source": "none"
+ },
+ "DkwF7yNn2V4T": {
+  "constructs": [
+   "c:alerting",
+   "c:alertness",
+   "c:attention",
+   "c:cognitive control",
+   "c:dynamic executive attention system",
+   "c:executive network",
+   "c:orienting"
+  ],
+  "paper": "7MUVjqNEfyN4",
+  "reason": "",
+  "rule": "own",
+  "source": "task"
+ },
+ "FFer6AjKuUUk": {
+  "constructs": [],
+  "paper": "4YWA8hTFnnBf",
+  "reason": "",
+  "rule": "own",
+  "source": "none"
+ },
+ "FFmUhsUvtdTG": {
+  "constructs": [],
+  "paper": "4YWA8hTFnnBf",
+  "reason": "",
+  "rule": "own",
+  "source": "none"
+ },
+ "Fke2sUyJyNAv": {
+  "constructs": [],
+  "paper": "4YWA8hTFnnBf",
+  "reason": "",
+  "rule": "own",
+  "source": "none"
+ },
+ "GoggqV6867Rb": {
+  "constructs": [
+   "c:attention shifting",
+   "c:cognitive control",
+   "c:object based attention"
+  ],
+  "paper": "ej8wKpVFWJC9",
+  "reason": "",
+  "rule": "own",
+  "source": "carried"
+ },
+ "JBPz7MR8wAx4": {
+  "constructs": [],
+  "paper": "4YWA8hTFnnBf",
+  "reason": "",
+  "rule": "own",
+  "source": "none"
+ },
+ "MszfnBLPhkyf": {
+  "constructs": [
+   "c:alerting",
+   "c:alertness",
+   "c:attention",
+   "c:cognitive control",
+   "c:dynamic executive attention system",
+   "c:executive network",
+   "c:orienting"
+  ],
+  "paper": "6zQfBZv8KdaA",
+  "reason": "",
+  "rule": "own",
+  "source": "task"
+ },
+ "NPwFrU5SpGDf": {
+  "constructs": [
+   "c:attention shift",
+   "c:attentional bias",
+   "c:attentional disengagement",
+   "c:attentional engagement",
+   "c:attentional resources",
+   "c:disengagement",
+   "c:inhibition of return",
+   "c:spatial attention"
+  ],
+  "paper": "7Ct5xzLxTrEJ",
+  "reason": "",
+  "rule": "own",
+  "source": "task"
+ },
+ "NY4KK9ch9JQT": {
+  "constructs": [],
+  "paper": "4YWA8hTFnnBf",
+  "reason": "",
+  "rule": "own",
+  "source": "none"
+ },
+ "QS4Yngv8aEjG": {
+  "constructs": [
+   "c:attention shift",
+   "c:attentional bias",
+   "c:attentional disengagement",
+   "c:attentional engagement",
+   "c:attentional resources",
+   "c:disengagement",
+   "c:inhibition of return",
+   "c:spatial attention"
+  ],
+  "paper": "u3BmMkaZeecc",
+  "reason": "",
+  "rule": "own",
+  "source": "task"
+ },
+ "QgfDGpNLKi7c": {
+  "constructs": [],
+  "paper": "4YWA8hTFnnBf",
+  "reason": "",
+  "rule": "own",
+  "source": "none"
+ },
+ "SNscSkUGYBxi": {
+  "constructs": [],
+  "paper": "4YWA8hTFnnBf",
+  "reason": "",
+  "rule": "own",
+  "source": "none"
+ },
+ "TvvRoatCkfLF": {
+  "constructs": [],
+  "paper": "4YWA8hTFnnBf",
+  "reason": "",
+  "rule": "own",
+  "source": "none"
+ },
+ "UKEKQWSAFh5d": {
+  "constructs": [],
+  "paper": "4YWA8hTFnnBf",
+  "reason": "",
+  "rule": "own",
+  "source": "none"
+ },
+ "VLdvmep3dSVw": {
+  "constructs": [],
+  "paper": "4YWA8hTFnnBf",
+  "reason": "",
+  "rule": "own",
+  "source": "none"
+ },
+ "VxgEUNySXTpn": {
+  "constructs": [],
+  "paper": "4YWA8hTFnnBf",
+  "reason": "",
+  "rule": "own",
+  "source": "none"
+ },
+ "X6t6PgSPKz5L": {
+  "constructs": [],
+  "paper": "4YWA8hTFnnBf",
+  "reason": "",
+  "rule": "own",
+  "source": "none"
+ },
+ "Y9Gh3hzrxtog": {
+  "constructs": [],
+  "paper": "4YWA8hTFnnBf",
+  "reason": "",
+  "rule": "own",
+  "source": "none"
+ },
+ "YGRLGqsADXvi": {
+  "constructs": [
+   "c:attention shift",
+   "c:attentional bias",
+   "c:attentional disengagement",
+   "c:attentional engagement",
+   "c:attentional resources",
+   "c:disengagement",
+   "c:inhibition of return",
+   "c:spatial attention"
+  ],
+  "paper": "SVGSZA7xUZNv",
+  "reason": "",
+  "rule": "own",
+  "source": "task"
+ },
+ "YRaNFkNcoXvW": {
+  "constructs": [
+   "c:attention shift",
+   "c:attentional bias",
+   "c:attentional disengagement",
+   "c:attentional engagement",
+   "c:attentional resources",
+   "c:disengagement",
+   "c:inhibition of return",
+   "c:spatial attention"
+  ],
+  "paper": "AZVpqyQ6YgVX",
+  "reason": "",
+  "rule": "own",
+  "source": "task"
+ },
+ "YmPvV5iFyAso": {
+  "constructs": [
+   "c:attention shift",
+   "c:attentional bias",
+   "c:attentional disengagement",
+   "c:attentional engagement",
+   "c:attentional resources",
+   "c:disengagement",
+   "c:inhibition of return",
+   "c:spatial attention"
+  ],
+  "paper": "7Ct5xzLxTrEJ",
+  "reason": "",
+  "rule": "own",
+  "source": "task"
+ },
+ "abDBBKCEyiaU": {
+  "constructs": [],
+  "paper": "4YWA8hTFnnBf",
+  "reason": "",
+  "rule": "own",
+  "source": "none"
+ },
+ "ad59DkPTs7FP": {
+  "constructs": [],
+  "paper": "4YWA8hTFnnBf",
+  "reason": "",
+  "rule": "own",
+  "source": "none"
+ },
+ "gUZkriuHx4RY": {
+  "constructs": [
+   "c:attention shift",
+   "c:attentional bias",
+   "c:attentional disengagement",
+   "c:attentional engagement",
+   "c:attentional resources",
+   "c:disengagement",
+   "c:inhibition of return",
+   "c:spatial attention"
+  ],
+  "paper": "7VfyjYbjHMjg",
+  "reason": "",
+  "rule": "own",
+  "source": "task"
+ },
+ "giWut9zUYysQ": {
+  "constructs": [
+   "c:alerting",
+   "c:alertness",
+   "c:attention",
+   "c:cognitive control",
+   "c:dynamic executive attention system",
+   "c:executive network",
+   "c:orienting"
+  ],
+  "paper": "6zQfBZv8KdaA",
+  "reason": "",
+  "rule": "own",
+  "source": "task"
+ },
+ "iQqmaYCNSq4T": {
+  "constructs": [
+   "c:alerting",
+   "c:alertness",
+   "c:attention",
+   "c:cognitive control",
+   "c:dynamic executive attention system",
+   "c:executive network",
+   "c:orienting"
+  ],
+  "paper": "giyQG56MwFcY",
+  "reason": "",
+  "rule": "own",
+  "source": "task"
+ },
+ "o6ssJmh6mUSK": {
+  "constructs": [],
+  "paper": "4YWA8hTFnnBf",
+  "reason": "",
+  "rule": "own",
+  "source": "none"
+ },
+ "pW4sGjtdrSXT": {
+  "constructs": [
+   "c:alerting",
+   "c:alertness",
+   "c:attention",
+   "c:cognitive control",
+   "c:dynamic executive attention system",
+   "c:executive network",
+   "c:orienting"
+  ],
+  "paper": "sqBbXELwk4vn",
+  "reason": "",
+  "rule": "own",
+  "source": "task"
+ },
+ "qAv5QN3fxtEn": {
+  "constructs": [],
+  "paper": "4YWA8hTFnnBf",
+  "reason": "",
+  "rule": "own",
+  "source": "none"
+ },
+ "rAqLoskmuj9N": {
+  "constructs": [],
+  "paper": "4YWA8hTFnnBf",
+  "reason": "",
+  "rule": "own",
+  "source": "none"
+ },
+ "tfHyFHztJoqC": {
+  "constructs": [],
+  "paper": "4YWA8hTFnnBf",
+  "reason": "",
+  "rule": "own",
+  "source": "none"
+ },
+ "uqNnjLVRuFhM": {
+  "constructs": [
+   "c:alerting",
+   "c:alertness",
+   "c:attention",
+   "c:cognitive control",
+   "c:dynamic executive attention system",
+   "c:executive network",
+   "c:orienting"
+  ],
+  "paper": "33MvanU55qwY",
+  "reason": "",
+  "rule": "own",
+  "source": "task"
+ },
+ "w5SHUwHVXFkZ#a_analysis_f424e7e758f03468": {
+  "constructs": [
+   "c:alerting",
+   "c:alertness",
+   "c:attention",
+   "c:cognitive control",
+   "c:dynamic executive attention system",
+   "c:executive network",
+   "c:orienting"
+  ],
+  "paper": "sqBbXELwk4vn",
+  "reason": "",
+  "rule": "own",
+  "source": "task"
+ },
+ "w5SHUwHVXFkZ#a_analysis_f424e7e758f03468_2": {
+  "constructs": [
+   "c:alerting",
+   "c:alertness",
+   "c:attention",
+   "c:cognitive control",
+   "c:dynamic executive attention system",
+   "c:executive network",
+   "c:orienting"
+  ],
+  "paper": "sqBbXELwk4vn",
+  "reason": "",
+  "rule": "own",
+  "source": "task"
+ },
+ "ygcPGALcMHNz": {
+  "constructs": [
+   "c:alerting",
+   "c:alertness",
+   "c:attention",
+   "c:cognitive control",
+   "c:dynamic executive attention system",
+   "c:executive network",
+   "c:orienting"
+  ],
+  "paper": "7MUVjqNEfyN4",
+  "reason": "",
+  "rule": "own",
+  "source": "task"
+ },
+ "yvGJK724tiF5": {
+  "constructs": [
+   "c:alerting",
+   "c:alertness",
+   "c:attention",
+   "c:cognitive control",
+   "c:dynamic executive attention system",
+   "c:executive network",
+   "c:orienting"
+  ],
+  "paper": "3NFTEWA99YrG",
+  "reason": "",
+  "rule": "own",
+  "source": "task"
+ },
+ "zgqVzM7nnBco": {
+  "constructs": [
+   "c:social cognition",
+   "c:theory of mind",
+   "c:understanding mental states"
+  ],
+  "paper": "8MFG4uL8BfQQ",
+  "reason": "",
+  "rule": "own",
+  "source": "carried"
+ }
+}
