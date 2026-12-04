@@ -19,7 +19,7 @@ import sqlite3
 from pathlib import Path
 from typing import Any, Iterator, Mapping, Optional, Sequence
 
-from ..domain.selection import FEATURE_COLUMNS, IDENTITY_COLUMNS
+from ..domain.selection import FEATURE_COLUMNS, IDENTITY_COLUMNS, MODALITY_COLUMNS
 from ..ports.services import RevisionSource, SourceAnalysis
 
 #: sql/peaks.sql's columns, in order
@@ -172,7 +172,8 @@ def record_features_for(record: Mapping[str, Any], analyses: Sequence[SourceAnal
                 continue
         else:
             continue
-        out[a.key] = {i: {**{c: f.get(c) for c in FEATURE_COLUMNS + IDENTITY_COLUMNS}, "record_outcome": outcome.get(i)}
+        out[a.key] = {i: {**{c: f.get(c) for c in FEATURE_COLUMNS + IDENTITY_COLUMNS + MODALITY_COLUMNS},
+                          "stimuli": f["display"].get("tasks.stimuli"), "record_outcome": outcome.get(i)}
                       for i, f in found.items()}
     return out
 

@@ -12,7 +12,9 @@ BASE = {"spatial_scope": "whole_brain", "measure_type": "bold_response", "is_met
         "contrast_positive": "neg", "contrast_negative": "neu", "contrast_key_ids": None,
         "contrast_kind": "condition_vs_condition", "contrast_direction": "none",
         "contrast_positive_facets": ["valence:negative"], "contrast_negative_facets": ["valence:neutral"],
-        "contrast_held_facets": ["kind:task_state", "stimulus:face"], "record_outcome": "significant_effect"}
+        "contrast_held_facets": ["kind:task_state", "stimulus:face"], "record_outcome": "significant_effect",
+        "stimulus_modalities": ["visual"], "response_modalities": ["button_press"],
+        "stimuli": ["Line drawings of objects", "High-frequency words"]}
 PEAKS = ("a1\tp1\tk1\t\t\tsignificant_effect\tresult\t1\t2\t3\tMNI\n"
          "a2\tp1\tk2\t\t\t\tresult\t4\t5\t6\tMNI\n"          # no outcome in Neurostore: the record's
          "a3\tp1\tk3\t\t\t\tother\t7\t8\t9\tMNI\n"           # no outcome, not a result: left out
@@ -55,7 +57,9 @@ def test_export_writes_rows_and_identities(tmp_path):
         "analysis": a, "neurostore_analysis": a, "record_analysis": r, "paper": "p1", "tasks": ["hedtsk_emotional_stroop"], "kind": "condition_vs_condition", "direction": "none",
         "identity": {"task": ["stroop"], "positive": ["valence:negative"], "negative": ["valence:neutral"], "held": [],
                      "material": ["stimulus:face"], "frame": "condition_vs_condition"},
-        "poolable": True, "material": ["stimulus:face"]} for a, r in (("a1", "r1"), ("a2", "r2"))]
+        "poolable": True, "material": ["stimulus:face"],
+        "modality": {"stimulus": ["visual"], "response": ["button_press"],
+                     "stimuli": ["Line drawings of objects", "High-frequency words"]}} for a, r in (("a1", "r1"), ("a2", "r2"))]
     assert summary["contrasts"] == 4
     assert summary["contrasts whose outcome is the record's"] == 1
     assert summary["peaks left out by the selection"] == {"not a significant effect": 2}

@@ -77,4 +77,6 @@ class ExportContrasts:
         self.identities.write({
             "analysis": doc, "neurostore_analysis": analysis_id, "record_analysis": record_analysis, "paper": paper, "tasks": sorted(features["task_ids"]),
             "kind": features.get("contrast_kind"), "direction": features.get("contrast_direction"),
-            "identity": ident.to_dict(), "poolable": ident.poolable, "material": sorted(ident.material)})
+            "identity": ident.to_dict(), "poolable": ident.poolable, "material": sorted(ident.material),
+            "modality": {"stimulus": features.get("stimulus_modalities") or [],
+                         "response": features.get("response_modalities") or [], "stimuli": features.get("stimuli") or []}})

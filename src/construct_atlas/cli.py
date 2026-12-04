@@ -14,17 +14,16 @@ from .domain.selection import RULES
 
 
 def _export_release(a: argparse.Namespace) -> None:
-    from .adapters.legacy_hub import LegacyHubCatalog
-    hub_dir = Path(a.hub_dir)
     proposals = [read_json(p) for p in a.proposals]
     connect = read_json(a.connect) if a.connect else {}
-    use_case = ExportRelease(JsonCorpusRepository(a.corpus_dir), LegacyHubCatalog(hub_dir / "hub.json", a.legacy_root),
-                             CognitiveAtlasDump(a.cogat), JsonTaskInventory(a.inventory), DirectoryTableSink(a.out))
+    with open(a.identities) as f:
+        identities = {r["analysis"]: r for r in map(json.loads, f)}
+    use_case = ExportRelease(JsonCorpusRepository(a.corpus_dir), CognitiveAtlasDump(a.cogat), JsonTaskInventory(a.inventory),
+                             DirectoryTableSink(a.out))
     release = use_case.run(
-        a.corpus, read_json(hub_dir / "corpus_assign.json"), read_json(a.sources),
+        a.corpus, identities, read_json(a.constructs),
         added_edges={(n, "c:" + x) for n, v in connect.items() for x in v["add"]},
-        audited={x["analysis"] for p in proposals for x in p["wrong_construct"]},
-        removed_edges=[e for p in proposals[:1] for e in p.get("edges", []) if e["decision"] == "remove"])
+        removed_edges=[e for p in proposals for e in p.get("edges", []) if e["decision"] == "remove"])
     print(json.dumps(release.summary, indent=1))
 
 
@@ -80,6 +79,19 @@ def _pool_constructs(a: argparse.Namespace) -> None:
         a.corpus, identities, read_json(a.carried), read_credits(items, stance, {}))
     Path(a.out, "pool_constructs.summary.json").write_text(json.dumps(summary, indent=1))
     print(json.dumps(summary, indent=1))
+
+
+def _apply_constructs(a: argparse.Namespace) -> None:
+    from .application.apply_constructs import ApplyConstructs
+    summary = ApplyConstructs(JsonCorpusRepository(a.corpus_dir)).run(a.corpus_in, a.corpus_out, read_json(a.constructs))
+    print(json.dumps(summary, indent=1))
+
+
+def _contrast_modality(a: argparse.Namespace) -> None:
+    from .domain.modality import contrast_modality
+    with open(a.identities) as f:
+        out = {r["analysis"]: contrast_modality(r["modality"]) for r in map(json.loads, f)}
+    Path(a.out).write_text(json.dumps(out))
 
 
 def _bench_constructs(a: argparse.Namespace) -> None:
@@ -215,13 +227,12 @@ def main(argv: list[str] | None = None) -> None:
     sub = p.add_subparsers(required=True)
     e = sub.add_parser("export-release", help="write the release tables of a corpus")
     e.add_argument("--corpus-dir", default="."); e.add_argument("--corpus", required=True)
-    e.add_argument("--hub-dir", required=True, help="directory with hub.json and corpus_assign.json")
-    e.add_argument("--sources", required=True, help="each analysis's concept source (constructs file)")
+    e.add_argument("--identities", required=True, help="export-contrasts' OUT.identities.jsonl")
+    e.add_argument("--constructs", required=True, help="pool-constructs' analysis_constructs.json")
     e.add_argument("--cogat", required=True, help="Cognitive Atlas concept dump")
     e.add_argument("--inventory", required=True, help="task inventory JSON")
     e.add_argument("--connect", help="add-only kind-of proposals (cogat_connect.json)")
-    e.add_argument("--proposals", nargs="*", default=[], help="audit proposals files, round 1 first")
-    e.add_argument("--legacy-root", required=True, help="the repository's legacy/ directory")
+    e.add_argument("--proposals", nargs="*", default=[], help="audit proposals files (their edge removals)")
     e.add_argument("--out", required=True); e.set_defaults(func=_export_release)
     x = sub.add_parser("apply-audit", help="apply an audit round's agreed changes to a corpus")
     x.add_argument("--corpus-dir", default="."); x.add_argument("--corpus-in", required=True); x.add_argument("--corpus-out", required=True)
@@ -252,6 +263,12 @@ def main(argv: list[str] | None = None) -> None:
     q.add_argument("--claims", required=True, help="the literature claims: claim-search ITEMS.jsonl:STANCE.json (ft_stance.py apply)")
     q.add_argument("--out", required=True)
     q.set_defaults(func=_pool_constructs)
+    m = sub.add_parser("contrast-modality", help="each exported analysis's modalities and material, for add_modality.py")
+    m.add_argument("--identities", required=True, help="export-contrasts' OUT.identities.jsonl")
+    m.add_argument("--out", required=True, help="contrast_modality.json"); m.set_defaults(func=_contrast_modality)
+    y = sub.add_parser("apply-constructs", help="pool-constructs' constructs as the corpus's construct authors")
+    y.add_argument("--corpus-dir", default="."); y.add_argument("--corpus-in", required=True); y.add_argument("--corpus-out", required=True)
+    y.add_argument("--constructs", required=True, help="pool-constructs' analysis_constructs.json"); y.set_defaults(func=_apply_constructs)
     b = sub.add_parser("bench-constructs", help="score the construct sources on the carried analyses, leaving each paper out")
     b.add_argument("--corpus-dir", default="."); b.add_argument("--corpus", required=True, help="the release corpus (corpus_w_B.json)")
     b.add_argument("--identities", required=True, help="export-contrasts' OUT.identities.jsonl")

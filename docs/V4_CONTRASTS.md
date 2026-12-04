@@ -129,11 +129,15 @@ does not. The hub's signatures, lexicon, `corpus_assign.json`, `key_coverage.py`
 
 | v4 kind, direction | authors |
 |---|---|
-| `condition_vs_baseline`, `task>baseline` | the task's constructs (the contrast is the task) |
+| `condition_vs_baseline`, `task>baseline` or no direction stated | the task's constructs (the contrast is the task) |
 | `condition_vs_baseline`, `baseline>task` | the deactivation author |
 | `condition_vs_condition`, either direction | the contrast's own constructs (below); none until it has some |
-| `main_effect`, positive / negative (to check: that v4 uses it for one-sided simple effects) | the task's constructs / deactivation |
-| no task, `no_contrast`, or not selected by step 1 | not in the corpus |
+| `main_effect`, `positive` or no direction stated / `negative` | the task's constructs / deactivation |
+| no task, `no_contrast`, a group direction, or not selected by step 1 | not in the corpus |
+
+A baseline contrast or a main effect with no direction stated is part of the task > baseline contrasts (James,
+2026-11-29). In the 2026-11-29 export every `main_effect` (3,415) and 233 `condition_vs_baseline` contrasts state none;
+they were left out before.
 
 The direction is the record's (its cells' positive and negative sides), in the key as `contrast_direction`. A baseline above a task is `condition_vs_baseline`, `baseline>task` since ns-pond#279; it was typed `condition_vs_condition` before (237 of 6,268 in 5,000 records). The inverse half of a Neurostore sign split takes the inverse direction.
 
@@ -245,6 +249,9 @@ compared conditions, each gated per identity, else its task's, and `analysis_con
 On the full export, with the release corpus's task constructs: of 43,265 analyses under the own rule, 16,418 carried,
 1,238 pool, 2,072 coarse, 990 claims, 15,685 task, 6,862 none (their tasks have no constructs in the release corpus):
 contrast-specific constructs for 4,300 of the 26,847 not carried (16.0%), against 1,238 (4.6%) from the pool alone.
+With the rebuilt hierarchy (its tasks' constructs, REBUILD step 5) and the no-direction rule of §3 (2026-11-29
+shakedown): 16,418 carried, 1,228 pool, 2,087 coarse, 950 claims, 21,401 task, 1,181 none. 22,582 own-rule contrasts in
+14,450 identities have no contrast-specific construct.
 
 **Not done.** Claude attribution per identity (one reading covers every analysis of the identity) needs James's approval
 of the run. The claims search reads the 9,591 imaging papers in `pilot-results/imaging_papers/` (5,521 have a record
