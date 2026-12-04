@@ -21,17 +21,20 @@ script is then deleted.
 - **`domain/`**: pure rules, no I/O. `contrast_identity` (which conditions a contrast compares, within its task;
   the pools), `authors` (the author rule by kind), `carry_trace` (release analyses to current ones), `pooling` (pools and
   their gate; the identity and coarse levels), `benchmark` (sources scored against the release's own constructs),
-  `claims` (construct claims about a paper's own conditions; their pooling), `modality` (a contrast's modalities and
-  stimulus material), `construct_authors` (pooled constructs as the corpus's construct authors), `corpus` (analyses and
-  their author nodes), `hierarchy` (kind-of edges, cycle
+  `claims` (construct claims about a paper's own conditions; their pooling), `contrast_context` (a contrast's record
+  and paper text), `contrast_labels` (the labelling sample, candidates, prompt and checks), `modality` (a contrast's
+  modalities and stimulus material), `construct_authors` (pooled constructs as the corpus's construct authors),
+  `corpus` (analyses and their author nodes), `hierarchy` (kind-of edges, cycle
   check), `normalization` (concept names onto nodes), `audit` (readers' verdicts into agreed changes; applying them),
   `release` (the release tables and Cognitive Atlas-shaped records; a contrast is an analysis's task and identity).
 - **`ports/`**: `catalogs` (ContrastCatalog: the release's hub, for the benchmark only; ConceptRegistry, TaskInventory), `stores` (CorpusRepository, TableSink),
   `services` (PeakSource, FeatureSource, RevisionSource, RowSink, RecordSink; PaperTextSource, Reader, AnalysisSource,
-  TopicModel, MapStore: declared for the stages still in `legacy/`), `claims` (PaperTexts, RecordConditions).
+  TopicModel, MapStore: declared for the stages still in `legacy/`), `claims` (PaperTexts, RecordConditions),
+  `contrast_context` (RecordAnalyses, PaperText, Tokens, TaskConstructs), `contrast_labels` (LabelStore).
 - **`adapters/`**: `files` (JsonCorpusRepository, DirectoryTableSink, CognitiveAtlasDump, JsonTaskInventory),
   `legacy_hub` (LegacyHubCatalog: the only module that imports `legacy/`), `claims` (paper text directories, the
-  migration's records with Neurostore's features, construct terms).
+  migration's records with Neurostore's features, construct terms), `contrast_context`, `contrast_labels`
+  (LabelDirectory; CodexReader, the `Reader` port through pondie's `CodexCaller`).
 - **`application/`**: one module per use case; they take ports, never adapters.
 - **`scripts/rebuild_atlas.sh`**: the rebuild as one sequence (docs/REBUILD.md), package commands and legacy scripts.
 
@@ -57,6 +60,15 @@ construct-atlas bench-constructs --corpus-dir ATM --corpus corpus_w_B.json --ide
 construct-atlas claim-targets --records RECORDS_DIR --catalog CATALOG.sqlite --imaging IMAGING_PAPERS --inventory INV --corpus-dir ATM --corpus corpus_w_B.json \
     --strings string_to_entries.json --taxonomy taxonomy.json --normalize cogat_normalize.json --overrides cogat_overrides.json --out DIR
 construct-atlas claim-search --papers DIR [DIR ...] --targets DIR --inventory INV --out ITEMS.jsonl
+construct-atlas contrast-context --pool analysis_constructs.json --identities EXPORT.tsv.identities.jsonl --records RECORDS_DIR \
+    --catalog CATALOG.sqlite --inventory INV --terms terms.json --tokenizer tokenizer.json [--task-corpus CORPUS.json] \
+    [--sources task none | carried] --out CONTEXT.jsonl
+construct-atlas label-sample --contexts CONTEXT.jsonl --check-contexts CARRIED_CONTEXT.jsonl --pool analysis_constructs.json \
+    --corpus-dir DIR --corpus CORPUS.json --inventory INV --terms terms.json --claims ITEMS:STANCE --cogat COGAT.json --out ITEMS.jsonl
+construct-atlas label-contrasts --items ITEMS.jsonl --out LABELS_DIR --model MODEL --effort EFFORT [--limit N] [--pace S]
+construct-atlas label-map --labels LABELS_DIR --corpus-dir DIR --corpus CORPUS.json --terms terms.json --cogat COGAT.json \
+    --model MODEL --effort EFFORT [--limit N]
+construct-atlas label-score --items ITEMS.jsonl --labels LABELS_DIR --corpus-dir DIR --corpus CORPUS.json
 construct-atlas compile-audit --result READERS.json --packets PACKETS_DIR --out proposals.json [--inventory INV --moves-out moves.json]
 construct-atlas apply-audit --corpus-in IN.json --corpus-out OUT.json --proposals proposals.json --moves moves.json \
     [--normalize cogat_normalize.json --overrides cogat_overrides.json --concepts] [--edges]

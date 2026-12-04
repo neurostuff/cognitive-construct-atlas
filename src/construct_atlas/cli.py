@@ -8,6 +8,7 @@ from pathlib import Path
 from .adapters.files import CognitiveAtlasDump, DirectoryTableSink, JsonCorpusRepository, JsonTaskInventory, read_json
 from .application.audit import ApplyAudit, compile_round
 from .application.export_release import ExportRelease
+from .domain.contrast_context import OWN_SOURCES, WITHOUT_OWN
 from .domain.normalization import resolution
 from .domain.selection import RULES
 
@@ -148,6 +149,69 @@ def _claim_search(a: argparse.Namespace) -> None:
     print(json.dumps(summary, indent=1))
 
 
+def _read_lines(path: str) -> list:
+    with open(path) as f:
+        return [json.loads(line) for line in f if line.strip()]
+
+
+def _contrast_context(a: argparse.Namespace) -> None:
+    from .adapters.contrast_context import (CatalogPaperText, CorpusTaskConstructs, RecordDirectoryAnalyses,
+                                            TokenizerFile)
+    from .adapters.neurostore import JsonLines
+    from .application.contrast_context import ContrastContext
+    inventory = JsonTaskInventory(a.inventory)
+    tasks = CorpusTaskConstructs(JsonCorpusRepository(a.corpus_dir).load(a.task_corpus)) if a.task_corpus else None
+    with JsonLines(a.out) as sink:
+        summary = ContrastContext(RecordDirectoryAnalyses(a.records, a.catalog), CatalogPaperText(a.catalog),
+                                  inventory, TokenizerFile(a.tokenizer), tasks, sink).run(
+            read_json(a.pool), _read_lines(a.identities), inventory.tasks(), read_json(a.terms), a.workers, a.sources)
+    Path(a.out + ".summary.json").write_text(json.dumps(summary, indent=1))
+    print(json.dumps(summary["coverage"], indent=1))
+
+
+def _label_sample(a: argparse.Namespace) -> None:
+    from .adapters.claims import read_credits
+    from .adapters.neurostore import JsonLines
+    from .application.contrast_labels import LabelSample
+    items, stance = a.claims.split(":")
+    with JsonLines(a.out) as sink:
+        summary = LabelSample(JsonCorpusRepository(a.corpus_dir), JsonTaskInventory(a.inventory),
+                              CognitiveAtlasDump(a.cogat), sink).run(
+            a.corpus, _read_lines(a.contexts), _read_lines(a.check_contexts), read_json(a.pool), read_json(a.terms),
+            read_credits(items, stance, {}), a.seed)
+    Path(a.out + ".summary.json").write_text(json.dumps(summary, indent=1))
+    print(json.dumps({k: summary[k] for k in ("items", "pairs", "candidates per item")}, indent=1))
+
+
+def _label_contrasts(a: argparse.Namespace) -> None:
+    from .adapters.contrast_labels import CodexReader, LabelDirectory
+    from .application.contrast_labels import LabelContrasts
+    counts = LabelContrasts(CodexReader(a.model, a.effort), LabelDirectory(a.out)).run(
+        _read_lines(a.items), {"model": a.model, "effort": a.effort}, a.limit, a.pace)
+    print(json.dumps(counts, indent=1))
+
+
+def _label_map(a: argparse.Namespace) -> None:
+    from .adapters.contrast_labels import CodexReader, LabelDirectory, read_lines
+    from .application.contrast_labels import MapProposals
+    counts = MapProposals(CodexReader(a.model, a.effort), JsonCorpusRepository(a.corpus_dir), CognitiveAtlasDump(a.cogat),
+                          LabelDirectory(Path(a.labels, "map"))).run(
+        a.corpus, read_lines(Path(a.labels, "labels.jsonl")), read_json(a.terms), {"model": a.model, "effort": a.effort},
+        a.limit)
+    print(json.dumps(counts, indent=1))
+
+
+def _label_score(a: argparse.Namespace) -> None:
+    from .adapters.contrast_labels import read_lines
+    from .application.contrast_labels import ScoreLabels
+    summary, proposals = ScoreLabels(JsonCorpusRepository(a.corpus_dir)).run(
+        a.corpus, _read_lines(a.items), read_lines(Path(a.labels, "labels.jsonl")),
+        read_lines(Path(a.labels, "map", "labels.jsonl")))
+    Path(a.labels, "score.json").write_text(json.dumps(summary, indent=1))
+    Path(a.labels, "proposals.json").write_text(json.dumps(proposals, indent=1))
+    print(json.dumps(summary, indent=1))
+
+
 def _check_features(a: argparse.Namespace) -> None:
     from .adapters.neurostore import record_features_for
     from .application.feature_parity import check_features
@@ -234,6 +298,50 @@ def main(argv: list[str] | None = None) -> None:
     w.add_argument("--inventory", required=True, help="task inventory JSON (stems, names, patterns)")
     w.add_argument("--workers", type=int, default=16); w.add_argument("--out", required=True, help="items JSON lines")
     w.set_defaults(func=_claim_search)
+    v = sub.add_parser("contrast-context", help="record and paper context of the analyses pooling leaves to the task")
+    v.add_argument("--pool", required=True, help="pool-constructs' analysis_constructs.json")
+    v.add_argument("--identities", required=True, help="export-contrasts' OUT.identities.jsonl")
+    v.add_argument("--records", required=True, help="the migration's records directory (index.jsonl, blobs/)")
+    v.add_argument("--catalog", required=True, help="the ns-pond catalog.sqlite (read-only): papers, their texts")
+    v.add_argument("--inventory", required=True, help="task inventory JSON (stems, names, families, patterns)")
+    v.add_argument("--terms", required=True, help="claim-targets' terms.json")
+    v.add_argument("--tokenizer", required=True, help="the cross-encoder's tokenizer.json (DeBERTa-v3)")
+    v.add_argument("--corpus-dir", default=".")
+    v.add_argument("--task-corpus", help="corpus with the build's task constructs; without it the slot is left empty")
+    v.add_argument("--sources", nargs="+", default=sorted(WITHOUT_OWN), choices=OWN_SOURCES,
+                   help="the pooling sources whose own-rule analyses get a context (carried: a labeller's check set)")
+    v.add_argument("--workers", type=int, default=16)
+    v.add_argument("--out", required=True, help="identities JSON lines (and OUT.summary.json)")
+    v.set_defaults(func=_contrast_context)
+    m = sub.add_parser("label-sample", help="the identities to label for the contrast model, with their candidates")
+    m.add_argument("--contexts", required=True, help="contrast-context's lines for the analyses needing constructs")
+    m.add_argument("--check-contexts", required=True, help="contrast-context's lines with --sources carried")
+    m.add_argument("--pool", required=True, help="pool-constructs' analysis_constructs.json (the carried constructs)")
+    m.add_argument("--corpus-dir", default="."); m.add_argument("--corpus", required=True, help="corpus with the build's task constructs and hierarchy")
+    m.add_argument("--inventory", required=True, help="task inventory JSON (families)")
+    m.add_argument("--terms", required=True, help="claim-targets' terms.json")
+    m.add_argument("--claims", required=True, help="the literature claims: claim-search ITEMS.jsonl:STANCE.json")
+    m.add_argument("--cogat", required=True, help="Cognitive Atlas concept dump (definitions)")
+    m.add_argument("--seed", default="contrast-labels-1")
+    m.add_argument("--out", required=True, help="items JSON lines, in labelling order (and OUT.summary.json)")
+    m.set_defaults(func=_label_sample)
+    r = sub.add_parser("label-contrasts", help="label the sample's items through the codex CLI, resumably")
+    r.add_argument("--items", required=True, help="label-sample's items"); r.add_argument("--out", required=True, help="labels directory")
+    r.add_argument("--model", required=True); r.add_argument("--effort", required=True, choices=["minimal", "low", "medium", "high"])
+    r.add_argument("--limit", type=int, default=0, help="calls this run (0: until every item is labelled)")
+    r.add_argument("--pace", type=float, default=20.0, help="seconds between calls")
+    r.set_defaults(func=_label_contrasts)
+    j = sub.add_parser("label-map", help="map the labels' proposals onto existing nodes (LABELS_DIR/map), resumably")
+    j.add_argument("--labels", required=True, help="labels directory")
+    j.add_argument("--corpus-dir", default="."); j.add_argument("--corpus", required=True)
+    j.add_argument("--terms", required=True, help="claim-targets' terms.json")
+    j.add_argument("--cogat", required=True, help="Cognitive Atlas concept dump (definitions)")
+    j.add_argument("--model", required=True); j.add_argument("--effort", required=True, choices=["minimal", "low", "medium", "high"])
+    j.add_argument("--limit", type=int, default=0, help="calls this run (0: until every proposal is mapped)")
+    j.set_defaults(func=_label_map)
+    g = sub.add_parser("label-score", help="labels done and left, agreement with the check set, proposals mapped")
+    g.add_argument("--items", required=True); g.add_argument("--labels", required=True, help="labels directory")
+    g.add_argument("--corpus-dir", default="."); g.add_argument("--corpus", required=True); g.set_defaults(func=_label_score)
     k = sub.add_parser("check-features", help="Neurostore's feature code on its own stored records vs its stored features")
     k.add_argument("--records", required=True, help="sql/feature_parity.sql output (JSON lines)"); k.set_defaults(func=_check_features)
     a = p.parse_args(argv)

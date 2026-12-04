@@ -2,6 +2,7 @@
 from __future__ import annotations
 
 import csv
+import html
 import json
 from pathlib import Path
 from typing import Any, Mapping, Optional, Sequence
@@ -49,13 +50,17 @@ class DirectoryTableSink:
 
 
 class CognitiveAtlasDump:
-    """the Cognitive Atlas concept list as downloaded (a JSON list of concepts with "name" and "id")"""
+    """the Cognitive Atlas concept list as downloaded (a JSON list of concepts with "name", "id" and
+    "definition_text")"""
 
     def __init__(self, path: str | Path):
         self._by_name = {c["name"].strip().lower().replace("-", " "): c for c in read_json(path) if c.get("name")}
 
     def cognitive_atlas_id(self, name: str) -> str:
         return (self._by_name.get(name) or {}).get("id") or ""
+
+    def definition(self, name: str) -> str:
+        return html.unescape((self._by_name.get(name) or {}).get("definition_text") or "").strip()
 
 
 class JsonTaskInventory:

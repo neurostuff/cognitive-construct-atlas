@@ -1,0 +1,75 @@
+{
+ "adaptations": [
+  "c:adaptation"
+ ],
+ "alerting": [
+  "c:alerting"
+ ],
+ "alerting and orienting": [
+  "c:alerting",
+  "c:orienting"
+ ],
+ "alertness": [
+  "c:alertness"
+ ],
+ "anticipation": [
+  "c:anticipation"
+ ],
+ "attention": [
+  "c:attention"
+ ],
+ "attention control": [
+  "c:attentional control"
+ ],
+ "belief": [
+  "c:belief"
+ ],
+ "beliefs": [
+  "c:belief"
+ ],
+ "encoding": [
+  "c:encoding"
+ ],
+ "expectancy": [
+  "c:expectancy"
+ ],
+ "inhibition": [
+  "c:inhibition"
+ ],
+ "inhibition of return": [
+  "c:inhibition of return"
+ ],
+ "intelligence": [
+  "c:intelligence"
+ ],
+ "intention": [
+  "c:intention"
+ ],
+ "intentions": [
+  "c:intention"
+ ],
+ "memory": [
+  "c:memory"
+ ],
+ "orienting": [
+  "c:orienting"
+ ],
+ "reasoning": [
+  "c:reasoning"
+ ],
+ "response conflict": [
+  "c:response conflict"
+ ],
+ "social cognition": [
+  "c:social cognition"
+ ],
+ "social cognitive": [
+  "c:social cognition"
+ ],
+ "their attention": [
+  "c:attention"
+ ],
+ "visuospatial attention": [
+  "c:spatial attention"
+ ]
+}

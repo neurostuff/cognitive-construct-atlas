@@ -63,6 +63,16 @@ def name_ok(name: str, terms: Mapping[str, Constructs]) -> bool:
     return len(name) >= 3 and len(name.split()) <= MAX_COND and name not in terms and not name.isdigit()
 
 
+def side_names(side: Optional[str], terms: Mapping[str, Constructs]) -> frozenset[str]:
+    """the condition names the search looks for on a side Neurostore's features name (`contrast_positive`, "a | b")"""
+    return frozenset(n for n in (fold(x) for x in (side or "").split(" | ")) if name_ok(n, terms))
+
+
+def words(names: Iterable[str]) -> set[str]:
+    """the folded words of names or atoms (`axis:value_x` as "axis value x")"""
+    return {w for a in names for w in fold(a.replace(":", " ").replace("_", " ")).split()}
+
+
 def find(words: Sequence[str], dic: Mapping[str, object], first: set[str], maxn: int) -> list[tuple[int, int, str]]:
     """longest matches, left to right: [(start, end, key)]"""
     out, i = [], 0

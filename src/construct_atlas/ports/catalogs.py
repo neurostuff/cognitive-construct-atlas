@@ -20,6 +20,9 @@ class ConceptRegistry(Protocol):
     def cognitive_atlas_id(self, name: str) -> str:
         """the Cognitive Atlas id of a concept name, or "" if it is not there"""
 
+    def definition(self, name: str) -> str:
+        """the Cognitive Atlas definition of a concept name, or "" if it has none"""
+
 
 class TaskInventory(Protocol):
     """The task inventory (name, definition, crosswalk to the Cognitive Atlas)."""
