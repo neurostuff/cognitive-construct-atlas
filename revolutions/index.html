@@ -81,7 +81,7 @@ main { padding-block: 40px 72px; }
 .vh { position: absolute; width: 1px; height: 1px; overflow: hidden; clip: rect(0 0 0 0); white-space: nowrap; }
 .hero-foot { margin-top: 22px; }
 .bigq { position: relative; }
-.ex-card { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1.5fr); gap: 20px 28px; align-items: center; margin: 22px 0 0; }
+.ex-card { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1.5fr); gap: 20px 28px; align-items: center; margin: 0 0 22px; }
 .ex-card[hidden] { display: none; }
 @media (max-width: 720px) { .ex-card { grid-template-columns: 1fr; } }
 .ex-k { margin: 0; color: var(--muted); font-size: var(--t-sm); }
@@ -208,6 +208,16 @@ main { padding-block: 40px 72px; }
 .slist > li { padding: 10px 0; border-bottom: 1px solid var(--line); }
 .slist .row { display: grid; grid-template-columns: 22px minmax(0, 1fr) 5ch 7ch; gap: 0 14px; align-items: baseline; }
 .slist .k { color: var(--ink); }
+.slist > li.tgroup { padding: 8px 0; }
+.slist .trow { display: grid; grid-template-columns: 22px minmax(0, 1fr) minmax(60px, 160px) 7ch; gap: 0 14px; align-items: center; }
+.slist .tname { font-weight: 500; }
+.slist .trow .bar { height: 6px; border-radius: 3px; background: var(--line); overflow: hidden; }
+.slist .trow .bar i { display: block; height: 100%; background: var(--accent); opacity: 0.7; }
+.slist .trow .k { text-align: right; }
+.slist.sub { margin: 6px 0 4px 36px; }
+.slist.sub > li { padding: 8px 0; }
+.slist.sub > li:last-child { border-bottom: 0; }
+@media (max-width: 600px) { .slist .trow { grid-template-columns: 22px minmax(0, 1fr) 6ch; } .slist .trow .bar { display: none; } .slist.sub { margin-left: 12px; } }
 .slist .k .of { color: var(--muted); }
 .slist .y, .slist .k { text-align: right; color: var(--muted); }
 .cite { display: block; font-size: var(--t-sm); color: var(--muted); }
@@ -294,12 +304,6 @@ footer.foot a { color: var(--muted); text-decoration: underline; text-underline-
   <div class="wrap" id="ruler">
     <div class="hero-foot">
       <div>
-        <div class="bigq" role="search">
-          <span class="bq-ph" id="bq-ph" aria-hidden="true"><span id="bq-ph-text">Search the atlas</span><i></i></span>
-          <input id="bq" type="search" placeholder="" autocomplete="off" aria-label="Search for a construct, task or contrast" aria-controls="bsugg" aria-expanded="false">
-          <ul id="bsugg" class="sugg" role="listbox" hidden></ul>
-        </div>
-        <p class="progress-note" id="progress" hidden></p>
         <div class="ex-card" id="example" hidden>
           <div class="ex-text">
             <p class="ex-k">Example meta-analysis</p>
@@ -310,6 +314,12 @@ footer.foot a { color: var(--muted); text-decoration: underline; text-underline-
           </div>
           <div class="ex-stage"><div class="ex-view" id="ex-view"></div><button type="button" class="ex-spin" id="ex-spin" aria-pressed="true" hidden>Pause rotation</button></div>
         </div>
+        <div class="bigq" role="search">
+          <span class="bq-ph" id="bq-ph" aria-hidden="true"><span id="bq-ph-text">Search the atlas</span><i></i></span>
+          <input id="bq" type="search" placeholder="" autocomplete="off" aria-label="Search for a construct, task or contrast" aria-controls="bsugg" aria-expanded="false">
+          <ul id="bsugg" class="sugg" role="listbox" hidden></ul>
+        </div>
+        <p class="progress-note" id="progress" hidden></p>
       </div>
     </div>
   </div>
@@ -922,7 +932,7 @@ var FLAT = (function () {
   let CUR = null, TAB = "maps", view = null, vols = null, layer = "a", token = 0;
   function openTerm(id) {
     const e = byId.get(id); if (!e) return show("home");
-    CUR = { id, e }; show("term"); SOPEN.clear();
+    CUR = { id, e }; show("term"); SOPEN.clear(); TOPEN.clear(); TOPEN.add("\u0000first");
     const x = e.item, l = LK[id] || [];
     document.title = `${e.name} · Cognitive Atlas: Reloaded`;
     const crumbs = [`<a href="#${e.kind === "construct" ? "constructs" : "tasks"}">${e.kind === "construct" ? "Constructs" : "Tasks"}</a>`];
@@ -1038,6 +1048,8 @@ var FLAT = (function () {
       (rest.length ? `<p class="ahead off">Not used (${fmt(rest.length)})</p><ol class="aoff">${rowsOf(rest)}</ol>` : "") + "</div>";
   }
   const SOPEN = new Set();          // papers whose analyses are shown
+  const TOPEN = new Set();          // task groups shown open (construct pages: papers grouped by the task their analyses use)
+  const taskName = (t) => (byId.has(t) ? byId.get(t).name : t.replace(/^t-/, "").replace(/-/g, " "));
   async function renderStudies(reset) {
     const id = CUR.id, e = CUR.e, k = Math.floor(e.order / VI.shard);
     if (reset) SSHOWN = 100;
@@ -1050,15 +1062,41 @@ var FLAT = (function () {
     if (!CUR || CUR.id !== id) return;
     const all = papers[k][id] || [], f = $("sfilter").value.trim().toLowerCase();
     const rows = all.filter((r) => { const s = STUDIES[r[0]]; return !f || s[2].toLowerCase().includes(f) || String(s[3]).includes(f); });
-    $("s-note").textContent = (f ? `${fmt(rows.length)} of ${fmt(all.length)} papers` : `${fmt(all.length)} papers, ${fmt(e.item.n)} analyses`) + ". Open a paper to see which of its analyses this meta-analysis used.";
-    $("slist").innerHTML = rows.slice(0, SSHOWN).map((r) => {      // each paper, with the analyses used from it
+    $("s-note").textContent = (f ? `${fmt(rows.length)} of ${fmt(all.length)} papers` : `${fmt(all.length)} papers, ${fmt(e.item.n)} analyses`) +
+      (e.kind === "construct" ? ", grouped by the task their analyses use. Open a task, then a paper to see which of its analyses this meta-analysis used." : ". Open a paper to see which of its analyses this meta-analysis used.");
+    const paperHTML = (r) => {      // a paper, with the analyses used from it
       const s = STUDIES[r[0]], open = SOPEN.has(r[0]);
       return `<li><div class="row"><button type="button" class="tw" data-st="${r[0]}" aria-expanded="${open}" aria-label="${open ? "Hide" : "Show"} the ${r[1].length} analyses used from this paper">${CHEV}</button>` +
         `<span><a href="${studyURL(s)}" target="_blank" rel="noopener">${esc(s[2])}</a><span class="cite">${esc(s[6] || "")}<span class="pid">${ids(s)}</span></span></span><span class="y">${s[3] || ""}</span><span class="k" title="analyses used of the paper's analyses">${fmt(r[1].length)}<span class="of">/${fmt(s[8])}</span></span></div>` +
         (open ? analysesHTML(r[1], s) : "") + "</li>";
+    };
+    if (e.kind !== "construct") {   // a task's or contrast's papers all come from one task: a flat list
+      $("slist").innerHTML = rows.slice(0, SSHOWN).map(paperHTML).join("") || `<li class="empty">No paper matches.</li>`;
+      $("s-more").hidden = rows.length <= SSHOWN;
+      $("s-more").textContent = `Show ${fmt(Math.min(200, rows.length - SSHOWN))} more`;
+      return;
+    }
+    // a construct: its papers under the tasks their used analyses come from (a paper in several tasks is under each)
+    const groups = new Map();
+    rows.forEach((r) => {
+      const ts = new Set(); r[1].forEach((i) => (ANALYSES[i][3] || []).forEach((t) => ts.add(t)));
+      if (!ts.size) ts.add("");
+      ts.forEach((t) => { if (!groups.has(t)) groups.set(t, []); groups.get(t).push(r); });
+    });
+    const order = [...groups.entries()].sort((a, b) => (a[0] === "") - (b[0] === "") || b[1].length - a[1].length);
+    if (TOPEN.delete("\u0000first") && order.length) TOPEN.add(order[0][0]);   // the largest task starts open
+    const CAP = 200;
+    $("slist").innerHTML = order.map(([t, rs]) => {
+      const open = TOPEN.has(t) || !!f, name = t ? taskName(t) : "No task identified";
+      const head = `<div class="trow"><button type="button" class="tw" data-tg="${esc(t)}" aria-expanded="${open}" aria-label="${open ? "Hide" : "Show"} the ${rs.length} papers from ${esc(name)}">${CHEV}</button>` +
+        `<span class="tname">${t && byId.has(t) ? `<a href="${hrefOf(t)}">${esc(name)}</a>` : esc(name)}</span>` +
+        `<span class="bar" aria-hidden="true"><i style="width:${Math.max(1, Math.round(100 * rs.length / Math.max(1, rows.length)))}%"></i></span>` +
+        `<span class="k" title="papers">${fmt(rs.length)}</span></div>`;
+      const body = open ? `<ul class="slist sub">${rs.slice(0, CAP).map(paperHTML).join("")}</ul>` +
+        (rs.length > CAP ? `<p class="sm muted">And ${fmt(rs.length - CAP)} more: filter by title or year to find one.</p>` : "") : "";
+      return `<li class="tgroup">${head}${body}</li>`;
     }).join("") || `<li class="empty">No paper matches.</li>`;
-    $("s-more").hidden = rows.length <= SSHOWN;
-    $("s-more").textContent = `Show ${fmt(Math.min(200, rows.length - SSHOWN))} more`;
+    $("s-more").hidden = true;
   }
 
   // evidence (contrasts)
@@ -1144,6 +1182,12 @@ var FLAT = (function () {
   ["maps", "studies", "evidence", "related"].forEach((k) => $("tab-" + k).addEventListener("click", () => setTab(k)));
   $("sfilter").addEventListener("input", () => renderStudies(true));
   $("slist").addEventListener("click", (ev) => {
+    const g = ev.target.closest("[data-tg]");
+    if (g) {
+      const t = g.dataset.tg; if (TOPEN.has(t)) TOPEN.delete(t); else TOPEN.add(t);
+      renderStudies(false).then(() => { const again = [...$("slist").querySelectorAll("[data-tg]")].find((x) => x.dataset.tg === t); if (again) again.focus(); });
+      return;
+    }
     const b = ev.target.closest("[data-st]"); if (!b) return;
     const s = +b.dataset.st; if (SOPEN.has(s)) SOPEN.delete(s); else SOPEN.add(s);
     renderStudies(false).then(() => { const again = $("slist").querySelector(`[data-st="${s}"]`); if (again) again.focus(); });
