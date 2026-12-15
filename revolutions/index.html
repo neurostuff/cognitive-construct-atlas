@@ -215,6 +215,9 @@ main { padding-block: 40px 72px; }
 .slist .trow .bar i { display: block; height: 100%; background: var(--accent); opacity: 0.7; }
 .slist .trow .k { text-align: right; }
 .slist.sub { margin: 6px 0 4px 36px; }
+.anames { list-style: none; margin: 2px 0 4px; padding: 0 0 0 14px; border-left: 2px solid var(--line); }
+.slist .alist .anames li { font-size: var(--t-sm, 13px); color: var(--muted); line-height: 1.4; padding: 1px 0; }
+.slist .alist .anames li::before { content: none; }
 .slist.sub > li { padding: 8px 0; }
 .slist.sub > li:last-child { border-bottom: 0; }
 @media (max-width: 600px) { .slist .trow { grid-template-columns: 22px minmax(0, 1fr) 6ch; } .slist .trow .bar { display: none; } .slist.sub { margin-left: 12px; } }
@@ -1040,11 +1043,14 @@ var FLAT = (function () {
       const groups = new Map();
       ids.forEach((i) => { const r = ANALYSES[i], c = r.length > 2 ? r[1] : "", nm = r.length > 2 ? r[2] : r[1];
         const k = c || "\u0000" + i; if (!groups.has(k)) groups.set(k, { c, names: [] }); groups.get(k).names.push(nm || "unnamed"); });
+      // the paper's own names under each contrast: the names Neurostore and Compose list, to match a map to its analysis
+      const named = (n) => (n === "unnamed" ? "Unnamed analysis" : n);
       return [...groups.values()].map((g) => g.c
-        ? `<li><span title="${esc("In the paper: " + g.names.join("; "))}">${esc(g.c)}</span>${g.names.length > 1 ? ` <span class="muted">× ${g.names.length}</span>` : ""}</li>`
-        : `<li><span class="muted">${esc(g.names[0] === "unnamed" ? "Unnamed analysis" : g.names[0])}</span></li>`).join("");
+        ? `<li><span class="cx">${esc(g.c)}</span>${g.names.length > 1 ? ` <span class="muted">× ${g.names.length}</span>` : ""}` +
+          `<ul class="anames" aria-label="As named in the paper">${g.names.map((n) => `<li>${esc(named(n))}</li>`).join("")}</ul></li>`
+        : `<li><span class="muted">${esc(named(g.names[0]))}</span> <span class="sm muted">(no contrast identified)</span></li>`).join("");
     };
-    return `<div class="alist"><p class="ahead">${fmt(used.length)} of ${fmt(s[8])} analyses used</p><ol class="ause">${rowsOf(used)}</ol>` +
+    return `<div class="alist"><p class="ahead">${fmt(used.length)} of ${fmt(s[8])} analyses used <span class="sm muted">(normalized contrast; below it, the analysis as named in the paper and on <a href="${studyURL(s)}" target="_blank" rel="noopener">its Neurostore study</a>)</span></p><ol class="ause">${rowsOf(used)}</ol>` +
       (rest.length ? `<p class="ahead off">Not used (${fmt(rest.length)})</p><ol class="aoff">${rowsOf(rest)}</ol>` : "") + "</div>";
   }
   const SOPEN = new Set();          // papers whose analyses are shown
