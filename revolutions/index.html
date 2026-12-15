@@ -1,8 +1,6 @@
-<!doctype html>
-<html lang="en">
-<meta charset="utf-8">
-<meta name="viewport" content="width=device-width, initial-scale=1">
-<title>Cognitive Atlas: Reloaded</title>
+<title>Cognitive Atlas: Revolutions</title>
+<meta name="claude:search" content="A searchable atlas of cognitive constructs, tasks and contrasts, each with a coordinate-based meta-analysis brain map from published fMRI papers. Browse a hierarchy of constructs and tasks, open a term to see its 3D map, its studies and related terms. Dark, map-centred design; a successor to the Cognitive Atlas built on Neurosynth Compose meta-analyses.">
+<meta name="claude:viewport-fit-sides" content="cover">
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Montserrat:wght@600;700;800;900&family=Roboto:wght@400;500&display=swap">
@@ -288,7 +286,7 @@ footer.foot a { color: var(--muted); text-decoration: underline; text-underline-
 
 <header class="top" id="top">
   <div class="wrap">
-    <a class="mark" href="#">Cognitive Atlas<b>:</b> Reloaded</a>
+    <a class="mark" href="#">Cognitive Atlas<b>:</b> Revolutions</a>
     <nav aria-label="Sections">
       <a href="#constructs" data-nav="constructs">Constructs</a>
       <a href="#tasks" data-nav="tasks">Tasks</a>
@@ -302,7 +300,7 @@ footer.foot a { color: var(--muted); text-decoration: underline; text-underline-
 </header>
 
 <section class="hero" id="v-hero">
-  <h1 class="vh">Cognitive Atlas: Reloaded</h1>
+  <h1 class="vh">Cognitive Atlas: Revolutions</h1>
   <canvas id="poster" aria-hidden="true"></canvas>
   <div class="wrap" id="ruler">
     <div class="hero-foot">
@@ -789,7 +787,7 @@ var FLAT = (function () {
     const W = cv.parentNode.clientWidth, ruler = $("ruler"), cs = getComputedStyle(ruler);
     const left = ruler.offsetLeft + parseFloat(cs.paddingLeft), inner = ruler.clientWidth - parseFloat(cs.paddingLeft) - parseFloat(cs.paddingRight);
     const fam = '900 100px "Montserrat", "Arial Black", sans-serif';
-    const lines = W >= 640 ? ["Cognitive Atlas: Reloaded"] : ["Cognitive", "Atlas:", "Reloaded"];
+    const lines = W >= 640 ? ["Cognitive Atlas: Revolutions"] : ["Cognitive", "Atlas:", "Revolutions"];
     const m = document.createElement("canvas").getContext("2d"); m.font = fam; if ("letterSpacing" in m) m.letterSpacing = "-3px";   // -0.03em at 100px
     const wide = Math.max(...lines.map((l) => m.measureText(l).width));
     const size = Math.min(lines.length > 1 ? 104 : 120, Math.floor(100 * inner * 0.99 / wide)), lh = size * 0.98;   // room for descenders
@@ -940,7 +938,7 @@ var FLAT = (function () {
     const e = byId.get(id); if (!e) return show("home");
     CUR = { id, e }; show("term"); SOPEN.clear(); TOPEN.clear(); TOPEN.add("\u0000first");
     const x = e.item, l = LK[id] || [];
-    document.title = `${e.name} · Cognitive Atlas: Reloaded`;
+    document.title = `${e.name} · Cognitive Atlas: Revolutions`;
     const crumbs = [`<a href="#${e.kind === "construct" ? "constructs" : "tasks"}">${e.kind === "construct" ? "Constructs" : "Tasks"}</a>`];
     if (e.kind === "construct") { const path = []; let p = PARENT.get(id); while (p && path.length < 10) { path.unshift(link(p)); p = PARENT.get(p); } crumbs.push(...path); }
     if (e.kind !== "construct") { const t = e.kind === "task" ? x : byId.get(x.task).item; if (t.family) crumbs.push(esc(t.family)); if (e.kind === "contrast") crumbs.push(link(x.task)); }
@@ -1166,7 +1164,7 @@ var FLAT = (function () {
     $("v-hero").hidden = v !== "home"; $("qbox").hidden = v === "home"; $("top").classList.toggle("home", v === "home");
     requestAnimationFrame(() => $("top").classList.toggle("scrolled", window.scrollY > 4)); $("bq-ph").hidden = !!$("bq").value;
     if (v === "home" && wasHidden && POSTER.tmpl) paintPoster();
-    if (v !== "term") document.title = "Cognitive Atlas: Reloaded";
+    if (v !== "term") document.title = "Cognitive Atlas: Revolutions";
   }
   function route() {
     const h = decodeURIComponent(location.hash.slice(1));
