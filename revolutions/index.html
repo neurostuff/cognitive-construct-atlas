@@ -822,7 +822,10 @@ var FLAT = (function () {
   // a random finished meta-analysis, linked under the search and drawn in the title
   async function showExample(tries = 3) {
     const ok = (id) => byId.has(id) && id !== POSTER.pick, it = VI.items;
-    let ids = Object.keys(it).filter((id) => ok(id) && byId.get(id).item.papers >= 20 && (it[id].uc || it[id].ac));   // a map worth showing
+    // a map worth showing: an association map (the test against the rest of the atlas) with at least 3 clusters of
+    // 50 or more 2 mm voxels (400 mm³), from 20 or more papers
+    const big = (id) => (it[id].an || []).filter((c) => c >= 50).length >= 3;
+    let ids = Object.keys(it).filter((id) => ok(id) && byId.get(id).item.papers >= 20 && it[id].ac && big(id));
     if (!ids.length) ids = Object.keys(it).filter(ok); if (!ids.length) return;
     const pick = ids[Math.floor(Math.random() * ids.length)], e = byId.get(pick);
     const a = $("ex-link"); a.href = hrefOf(pick); a.textContent = e.name; $("ex-open").href = hrefOf(pick);
@@ -831,9 +834,9 @@ var FLAT = (function () {
     let v;
     try { v = await volumes(pick); }
     catch (err) { console.error(err); if (POSTER.pick === pick && tries > 1) showExample(tries - 1); return; }   // another map
-    const cut = v.info.uc || 3;
+    const cut = v.info.ac || 3;
     if (POSTER.pick !== pick) return;                 // a newer pick arrived while this one loaded
-    POSTER.map = { vals: v.u, grid: VI.grid, cut, top: Math.max(cut * 3, 10) };
+    POSTER.map = { vals: v.a.map((x) => (x > 0 ? x : 0)), grid: VI.grid, cut, top: Math.max(cut * 3, 10) };   // its positive side
     paintPoster(); heroMap(v);
   }
   // the example's map in 3D, turning slowly until someone drags it, the page hides it, or reduced motion is asked for
@@ -860,7 +863,7 @@ var FLAT = (function () {
       };
       HERO.view.ready.then(() => { const nv = HERO.view.niivue(); nv.scene.volScaleMultiplier = 1.45; nv.setRenderAzimuthElevation(HERO.az, 15); HERO.raf = requestAnimationFrame(turn); }, () => {});
     }
-    const m = v.info.uc ? "u" : "a", L = LAYERS[m], c = v.info[m + "c"], mx = v.info[m + "x"] || 8;
+    const m = "a", L = LAYERS[m], c = v.info[m + "c"], mx = v.info[m + "x"] || 8;
     const top = Math.max(c ? c * 1.6 : 1, Math.min(mx, c ? Math.max(c * 3, 8) : 8));
     $("ex-layer").textContent = c ? `${L.name}, ${L.signed ? "|z|" : "z"} ≥ ${c.toFixed(2)} (FDR q < .05)` : "No voxel survives FDR q < .05";
     HERO.view.show({ vals: c ? v[m] : new Float32Array(v[m].length), signed: L.signed, cal_max: top, frac: c ? c / top : 1, label: "z", jump: false }).then(() => {}, () => {});
