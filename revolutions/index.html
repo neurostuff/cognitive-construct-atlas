@@ -253,6 +253,24 @@ blockquote { margin: 0; display: grid; gap: 8px; max-width: 65ch; }
 blockquote p { font-size: var(--t-h); line-height: 1.5; font-family: var(--display); font-weight: 500; letter-spacing: -0.01em; }
 blockquote footer { font-size: var(--t-sm); color: var(--muted); }
 
+/* the sentence behind each analysis's constructs: a chip per construct, opened to its quote */
+.evs { display: flex; flex-wrap: wrap; gap: 4px 6px; margin: 3px 0 2px; }
+.evc { font-size: 12px; }
+.evc[open] { flex-basis: 100%; }
+.evc summary { display: inline-flex; gap: 6px; align-items: baseline; cursor: pointer; list-style: none; padding: 1px 8px; border-radius: 999px; border: 1px solid var(--line); color: var(--ink, inherit); }
+.evc summary::-webkit-details-marker { display: none; }
+.evc summary:hover, .evc summary:focus-visible { border-color: var(--brand); }
+.evc.here summary { border-color: var(--brand); font-weight: 600; }
+.evc .src { color: var(--muted); }
+.evc.uns summary { border-style: dashed; color: var(--muted); }
+.evc blockquote { margin: 6px 0 4px 10px; padding-left: 10px; border-left: 2px solid var(--line); gap: 4px; }
+.evc blockquote p { font-size: var(--t-sm); font-family: inherit; font-weight: 400; letter-spacing: 0; }
+.term-def { max-width: 70ch; margin: 4px 0 10px; display: grid; gap: 6px; }
+.term-def .def { font-size: var(--t-h); line-height: 1.5; }
+.term-def summary { cursor: pointer; font-size: var(--t-sm); color: var(--muted); }
+.term-def ol { margin: 6px 0 0; padding-left: 20px; display: grid; gap: 8px; font-size: var(--t-sm); }
+.term-def ol .cite { color: var(--muted); }
+
 .prose { display: grid; gap: 14px; max-width: 65ch; }
 .prose h2 { margin-top: 18px; font-size: var(--t-h); font-weight: 600; letter-spacing: -0.01em; }
 .prose ul { margin: 0; padding-left: 20px; display: grid; gap: 8px; }
@@ -347,6 +365,7 @@ footer.foot a { color: var(--muted); text-decoration: underline; text-underline-
     <h1 class="term-h" id="t-title"></h1>
     <div class="crumb" id="crumb"></div>
     <p class="term-sub" id="t-sub"></p>
+    <div class="term-def" id="t-def" hidden></div>
     <div class="term-act" id="t-act"></div>
     <div class="tabs" role="tablist" aria-label="Sections of this page">
       <button type="button" role="tab" id="tab-maps" aria-controls="p-maps" aria-selected="true">Maps</button>
@@ -678,7 +697,32 @@ var FLAT = (function () {
   const OUT = '<svg width="11" height="11" viewBox="0 0 12 12" aria-hidden="true"><path d="M5 2H2v8h8V7M7 1.5h3.5V5M10.3 1.7 5.5 6.5" fill="none" stroke="currentColor" stroke-width="1.4" stroke-linecap="round" stroke-linejoin="round"/></svg>';
   const KIND = { construct: "Construct", task: "Task", contrast: "Contrast" };
 
-  let CAT, LK, VI, CA = { constructs: {}, tasks: {} }, STUDIES = null, EV = null;
+  // A normalized contrast as shown: "task: a (axis), b (axis2) > c (axis) [d (axis3) + e (axis4)]". The levels being
+  // compared lose their axis ("reappraise > look"); a factor on one side only keeps it ("encoding, faces (stimulus) >
+  // presentation"); what both sides share (the bracket, or a facet after "baseline:") follows as "(axis: level; ...)".
+  function fmtCx(s) {
+    return String(s).split("; ").map((one) => {
+      const gt = one.indexOf(" > ");
+      if (gt < 0) return one;
+      const cut = one.lastIndexOf(": ", gt), pre = cut >= 0 ? one.slice(0, cut + 2) : "";
+      let rest = one.slice(pre.length), ctx = [];
+      const br = rest.match(/\s*\[([^\]]*)\]\s*$/);
+      if (br) { ctx = br[1].split(" + "); rest = rest.slice(0, br.index); }
+      let [L, R] = [rest.slice(0, rest.indexOf(" > ")), rest.slice(rest.indexOf(" > ") + 3)];
+      const fc = R.indexOf(": ");
+      if (fc >= 0) { ctx = R.slice(fc + 2).split(/, | \+ /).concat(ctx); R = R.slice(0, fc); }
+      const item = (t) => { const m = t.match(/^(.*) \(([^()]*)\)$/); return m ? { level: m[1], axis: m[2] } : { level: t, axis: null }; };
+      const parts = (side) => side.split(/(, | \+ )/).map((t, i) => (i % 2 ? t : item(t)));
+      const [pl, pr] = [parts(L), parts(R)];
+      const show = (p) => p.map((t, i) => (i % 2 ? t : t.level)).join("");
+      const c = ctx.map(item).map((t) => (t.axis ? `${t.axis}: ${t.level}` : t.level)).join("; ");
+      return `${pre}${show(pl)} > ${show(pr)}${c ? ` (${c})` : ""}`;
+    }).join("; ");
+  }
+
+  let CAT, LK, VI, CA = { constructs: {}, tasks: {} }, STUDIES = null, EV = null, DEFS = null;
+  const AEVS = {};                  // aev_<k>.json shards: the sentence behind each analysis's constructs
+  const AEV = 4096;
   const byId = new Map(), papers = {}, vshards = {};
 
   const nameOf = (id) => (byId.get(id) || { name: id }).name;
@@ -719,7 +763,7 @@ var FLAT = (function () {
   const CHEV = '<svg width="10" height="10" viewBox="0 0 10 10" aria-hidden="true"><path d="M3.5 1.5 7 5 3.5 8.5" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"/></svg>';
   function nodeHTML(id, kind) {
     const kids = KIDS[kind].get(id) || [], open = TREE.open.has(kind + "|" + id), fam = id.startsWith("fam:");
-    const e = fam ? null : byId.get(id), label = fam ? id.slice(4) : (e.kind === "contrast" ? e.item.label : e.name);
+    const e = fam ? null : byId.get(id), label = fam ? id.slice(4) : (e.kind === "contrast" ? fmtCx(e.item.label) : e.name);
     const n = nOf(id);
     const tw = kids.length ? `<button type="button" class="tw" data-tw="${esc(id)}" aria-expanded="${open}" aria-label="${open ? "Collapse" : "Expand"} ${esc(label)}">${CHEV}</button>` : "<span></span>";
     const name = fam ? `<a href="#" data-tw-link="${esc(id)}">${esc(label)}</a>` : `<a href="${hrefOf(id)}">${esc(label)}</a>${tagOf(id, e)}`;
@@ -878,7 +922,7 @@ var FLAT = (function () {
   function search(q) {
     q = q.trim().toLowerCase(); if (!q) return [];
     const hits = [];
-    byId.forEach((e, id) => { const n = e.name.toLowerCase(), i = n.indexOf(q); if (i >= 0) hits.push({ id, e, s: (i === 0 ? 0 : n.includes(" " + q) ? 1 : 2) * 1e7 - e.item.papers }); });
+    byId.forEach((e, id) => { const n = (e.raw ? `${e.name} | ${e.raw}` : e.name).toLowerCase(), i = n.indexOf(q); if (i >= 0) hits.push({ id, e, s: (i === 0 ? 0 : n.includes(" " + q) ? 1 : 2) * 1e7 - e.item.papers }); });
     return hits.sort((a, b) => a.s - b.s).slice(0, 10);
   }
   function where(id) {               // a suggestion's place in the ontology: a construct's ancestors, a task's family
@@ -945,7 +989,7 @@ var FLAT = (function () {
     if (e.kind === "construct") { const path = []; let p = PARENT.get(id); while (p && path.length < 10) { path.unshift(link(p)); p = PARENT.get(p); } crumbs.push(...path); }
     if (e.kind !== "construct") { const t = e.kind === "task" ? x : byId.get(x.task).item; if (t.family) crumbs.push(esc(t.family)); if (e.kind === "contrast") crumbs.push(link(x.task)); }
     $("crumb").innerHTML = crumbs.join('<span aria-hidden="true">/</span>');
-    $("t-title").textContent = e.kind === "contrast" ? x.label : e.name;
+    $("t-title").textContent = e.kind === "contrast" ? fmtCx(x.label) : e.name;
     $("t-sub").innerHTML = `MKDAChi2 meta-analysis of <b>${fmt(x.n)}</b> analyses in <b>${fmt(x.papers)}</b> papers, against the rest of the atlas` +
       (isPrelim(e) ? `${PRELIM_TAG}<span class="prelim-note" style="display:block">Preliminary: with fewer than ${PRELIM} papers this map is weak and may not replicate. Read it as a hint, not a finding.</span>` : "");
     const ca = e.kind === "construct" ? CA.constructs[id] : e.kind === "task" ? CA.tasks[id] : null;
@@ -954,8 +998,25 @@ var FLAT = (function () {
     $("n-studies").textContent = fmt(x.papers);
     $("tab-evidence").hidden = e.kind !== "contrast";
     if (TAB === "evidence" && e.kind !== "contrast") TAB = "maps";
-    setTab(TAB); renderMaps(); renderRelated();
+    setTab(TAB); renderMaps(); renderRelated(); renderDef();
     window.scrollTo(0, 0);
+  }
+  // a construct's definition from the literature, with the sentences it rests on
+  async function renderDef() {
+    const id = CUR.id, box = $("t-def");
+    box.hidden = true; box.innerHTML = "";
+    if (CUR.e.kind !== "construct") return;
+    try { if (!DEFS) DEFS = await getJSON("defs.json"); } catch (err) { console.error(err); return; }
+    if (!CUR || CUR.id !== id) return;
+    const d = DEFS[id];
+    if (!d) { box.innerHTML = `<p class="sm muted">No definition from the literature yet.</p>`; box.hidden = false; return; }
+    const [status, text, qs] = d;
+    const q = (x) => `<li>“${esc(x[0])}”<br><span class="cite">${esc(x[1] || "")}${x[2] ? ` (${x[2]})` : ""}` +
+      `${x[3] ? ` <a href="https://doi.org/${esc(x[3])}" target="_blank" rel="noopener">DOI</a>` : ""}` +
+      `${x[4] ? ` <a href="https://pubmed.ncbi.nlm.nih.gov/${esc(x[4])}/" target="_blank" rel="noopener">PubMed</a>` : ""}</span></li>`;
+    box.innerHTML = `<p class="def">${esc(text)}</p>` +
+      (qs.length ? `<details><summary>Definition drawn from ${qs.length} sentence${qs.length > 1 ? "s" : ""} in the literature${status === "thin" ? " (few sources: fewer than 3 papers)" : ""}</summary><ol>${qs.map(q).join("")}</ol></details>` : "");
+    box.hidden = false;
   }
   function setTab(t) {
     TAB = t;
@@ -1037,6 +1098,30 @@ var FLAT = (function () {
 
   // studies
   let SSHOWN = 100, ANALYSES = null;
+  // the constructs an analysis was linked to, each a chip that opens to the sentence behind the link and says
+  // whether it came from this paper or another one
+  function chipsHTML(idsOf, s) {
+    const best = new Map();
+    idsOf.forEach((i) => { const sh = AEVS[Math.floor(i / AEV)]; ((sh && sh.a[i]) || []).forEach((r) => { if (!best.has(r[0])) best.set(r[0], [r, sh]); }); });
+    if (!best.size) return "";
+    const SRC = { borrowed_same: "borrowed from an analysis with the same contrast in another paper", borrowed_near: "borrowed from an analysis with a similar contrast in another paper" };
+    const chip = ([r, sh]) => {
+      const [cid, qid, own0, sup, src] = r, q = qid ? sh.q[qid] : null;
+      const own = own0 || (q && q[0] === s[0]);   // a sentence borrowed from another analysis of this same paper
+      const where = !q ? "no sentence" : own ? "this paper" : "other paper";
+      let foot;
+      if (!q) foot = "No supporting sentence was found.";
+      else if (own) foot = own0 ? "From this paper." : "From this paper, cited for another of its analyses.";
+      else { const st = q[1] != null ? STUDIES[q[1]] : null;
+        foot = `From another paper${SRC[src] ? ` (${SRC[src]})` : ""}: ` + (st ? `<a href="${studyURL(st)}" target="_blank" rel="noopener">${esc(st[2])}</a>${st[3] ? ` (${st[3]})` : ""}` : `<a href="${COMPOSE}/base-studies/${esc(q[0])}" target="_blank" rel="noopener">paper ${esc(q[0])}</a>`) + "."; }
+      if (q && sup === "unsupported") foot += " Judged not to support the link.";
+      if (q && sup === "unjudged") foot += " Not yet judged.";
+      const cls = ["evc", sup === "supported" && q ? "" : "uns", cid === CUR.id ? "here" : ""].filter(Boolean).join(" ");
+      return `<details class="${cls}"><summary>${esc(nameOf(cid))}<span class="src">${where}${sup === "unsupported" && q ? ", not supported" : ""}</span></summary>` +
+        (q ? `<blockquote><p>“${esc(q[2])}”</p><footer>${foot} <a href="${hrefOf(cid)}">${esc(nameOf(cid))}</a></footer></blockquote>` : `<blockquote><footer>${foot}</footer></blockquote>`) + "</details>";
+    };
+    return `<div class="evs" aria-label="Constructs linked to this analysis">${[...best.values()].map(chip).join("")}</div>`;
+  }
   function analysesHTML(used, s) {   // the paper's analyses: those this meta-analysis used first, the rest greyed
     const set = new Set(used), rest = [];
     for (let i = s[7]; i < s[7] + s[8]; i++) if (!set.has(i)) rest.push(i);
@@ -1045,11 +1130,11 @@ var FLAT = (function () {
     const rowsOf = (ids) => {
       const groups = new Map();
       ids.forEach((i) => { const r = ANALYSES[i], c = r.length > 2 ? r[1] : "", nm = r.length > 2 ? r[2] : r[1];
-        const k = c || "\u0000" + i; if (!groups.has(k)) groups.set(k, { c, names: [] }); groups.get(k).names.push(nm || "unnamed"); });
+        const k = c || "\u0000" + i; if (!groups.has(k)) groups.set(k, { c, names: [], ids: [] }); groups.get(k).names.push(nm || "unnamed"); groups.get(k).ids.push(i); });
       // the paper's own names under each contrast: the names Neurostore and Compose list, to match a map to its analysis
       const named = (n) => (n === "unnamed" ? "Unnamed analysis" : n);
       return [...groups.values()].map((g) => g.c
-        ? `<li><span class="cx">${esc(g.c)}</span>${g.names.length > 1 ? ` <span class="muted">× ${g.names.length}</span>` : ""}` +
+        ? `<li><span class="cx" title="${esc(g.c)}">${esc(fmtCx(g.c))}</span>${g.names.length > 1 ? ` <span class="muted">× ${g.names.length}</span>` : ""}${chipsHTML(g.ids, s)}` +
           `<ul class="anames" aria-label="As named in the paper">${g.names.map((n) => `<li>${esc(named(n))}</li>`).join("")}</ul></li>`
         : `<li><span>${esc(named(g.names[0]))}</span> <span class="sm muted">(no contrast identified)</span></li>`).join("");
     };
@@ -1066,6 +1151,9 @@ var FLAT = (function () {
       if (!STUDIES) STUDIES = await getJSON("studies.json");
       if (!ANALYSES) ANALYSES = await getJSON("analyses.json");
       if (!papers[k]) papers[k] = await getJSON(`papers_${k}.json`);
+      const need = new Set();       // evidence shards for the analyses of the papers shown open
+      SOPEN.forEach((si) => { const s = STUDIES[si]; if (s) for (let i = s[7]; i < s[7] + s[8]; i++) need.add(Math.floor(i / AEV)); });
+      await Promise.all([...need].filter((n) => !AEVS[n]).map(async (n) => { AEVS[n] = await getJSON(`aev_${n}.json`).catch(() => ({ a: {}, q: {} })); }));
     }
     catch (err) { console.error(err); $("s-note").textContent = "The papers could not be loaded. Reload the page to try again."; return; }
     if (!CUR || CUR.id !== id) return;
@@ -1149,12 +1237,12 @@ var FLAT = (function () {
     } else if (e.kind === "task") {
       const xs = CAT.contrasts.filter((c) => c.task === x.id).sort((a, b) => b.papers - a.papers);
       html = sec("Constructs it measures", x.constructs.length ? `<ul class="ll">${x.constructs.map((c) => `<li>${link(c)}</li>`).join("")}</ul>` : "", "None assigned.") +
-        sec(`Contrasts with their own meta-analysis, ${xs.length} of ${fmt(x.ncontrasts)}`, bars(xs.map((c) => [c.id, c.papers, c.label]), N), `None of its ${fmt(x.ncontrasts)} contrasts has enough analyses.`);
+        sec(`Contrasts with their own meta-analysis, ${xs.length} of ${fmt(x.ncontrasts)}`, bars(xs.map((c) => [c.id, c.papers, fmtCx(c.label)]), N), `None of its ${fmt(x.ncontrasts)} contrasts has enough analyses.`);
     } else {
       const sibs = CAT.contrasts.filter((c) => c.task === x.task && c.id !== x.id).sort((a, b) => b.papers - a.papers);
       html = sec("Comparison", `<dl class="facts"><dt>Task</dt><dd>${link(x.task)}</dd><dt>Frame</dt><dd>${esc(x.frame || "")}</dd>${x.held.length ? `<dt>Held constant</dt><dd>${x.held.map(esc).join(", ")}</dd>` : ""}</dl>`, "") +
         sec("Constructs it is linked to", bars(x.constructs.map((q) => [q[0], cp(x, q)]), N), "None.") +
-        sec("Other contrasts in this task", sibs.length ? `<ul class="ll">${sibs.map((c) => `<li><a href="#${c.id}">${esc(c.label)}</a><span class="c">${fmt(c.papers)}</span></li>`).join("")}</ul>` : "", "None with its own meta-analysis.");
+        sec("Other contrasts in this task", sibs.length ? `<ul class="ll">${sibs.map((c) => `<li><a href="#${c.id}">${esc(fmtCx(c.label))}</a><span class="c">${fmt(c.papers)}</span></li>`).join("")}</ul>` : "", "None with its own meta-analysis.");
     }
     $("relbox").innerHTML = html;
   }
@@ -1218,7 +1306,7 @@ var FLAT = (function () {
     const order = new Map(lk.order.map((id, i) => [id, i])), tl = new Map(cat.tasks.map((t) => [t.id, t.label]));
     cat.constructs.forEach((x) => byId.set(x.id, { kind: "construct", item: x, name: x.label, order: order.get(x.id) }));
     cat.tasks.forEach((x) => byId.set(x.id, { kind: "task", item: x, name: x.label, order: order.get(x.id) }));
-    cat.contrasts.forEach((x) => byId.set(x.id, { kind: "contrast", item: x, name: `${tl.get(x.task) || x.task}: ${x.label}`, order: order.get(x.id) }));
+    cat.contrasts.forEach((x) => byId.set(x.id, { kind: "contrast", item: x, name: `${tl.get(x.task) || x.task}: ${fmtCx(x.label)}`, raw: x.label, order: order.get(x.id) }));
     $("n-constructs").textContent = fmt(cat.constructs.length); $("n-tasks").textContent = fmt(cat.tasks.length);
     const m = cat.meta, setLink = (id, href, text) => { const a = $(id); a.href = href; if (text) a.textContent = text; };
     $("m-papers").textContent = fmt(m.papers); $("m-analyses").textContent = fmt(m.analyses);
