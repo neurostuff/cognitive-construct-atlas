@@ -1048,7 +1048,7 @@ var FLAT = (function () {
       return [...groups.values()].map((g) => g.c
         ? `<li><span class="cx">${esc(g.c)}</span>${g.names.length > 1 ? ` <span class="muted">× ${g.names.length}</span>` : ""}` +
           `<ul class="anames" aria-label="As named in the paper">${g.names.map((n) => `<li>${esc(named(n))}</li>`).join("")}</ul></li>`
-        : `<li><span class="muted">${esc(named(g.names[0]))}</span> <span class="sm muted">(no contrast identified)</span></li>`).join("");
+        : `<li><span>${esc(named(g.names[0]))}</span> <span class="sm muted">(no contrast identified)</span></li>`).join("");
     };
     return `<div class="alist"><p class="ahead">${fmt(used.length)} of ${fmt(s[8])} analyses used <span class="sm muted">(normalized contrast; below it, the analysis as named in the paper and on <a href="${studyURL(s)}" target="_blank" rel="noopener">its Neurostore study</a>)</span></p><ol class="ause">${rowsOf(used)}</ol>` +
       (rest.length ? `<p class="ahead off">Not used (${fmt(rest.length)})</p><ol class="aoff">${rowsOf(rest)}</ol>` : "") + "</div>";
