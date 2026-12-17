@@ -1256,12 +1256,15 @@ var FLAT = (function () {
     if (v === "home" && wasHidden && POSTER.tmpl) paintPoster();
     if (v !== "term") document.title = "Cognitive Atlas: Revolutions";
   }
+  const MERGED = { "attentional-deficits": "inattention", "memory-consolidation": "consolidation", "explicit-memory": "declarative-memory", "social-stress": "psychosocial-stress" };
   function route() {
     const h = decodeURIComponent(location.hash.slice(1));
     document.querySelectorAll("[data-nav]").forEach((a) => { if (a.dataset.nav === h) a.setAttribute("aria-current", "page"); else a.removeAttribute("aria-current"); });
     if (h === "methods") { show("methods"); window.scrollTo(0, 0); return; }
     if (h === "contrasts") { location.replace("#tasks"); return; }
     if (["constructs", "tasks"].includes(h)) { show("home"); setKind(h); $("index").scrollIntoView({ block: "start" }); return; }
+    const gone = MERGED[h.startsWith("c-") ? h.slice(2) : h];   // a construct merged into another: go to that page
+    if (gone) { location.replace("#" + gone); return; }
     if (h.startsWith("c-") && byId.has(h.slice(2))) return openTerm(h.slice(2));
     if (byId.has(h)) return openTerm(h);
     show("home");
