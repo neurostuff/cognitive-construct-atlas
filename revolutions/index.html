@@ -1015,7 +1015,7 @@ var FLAT = (function () {
       `${x[3] ? ` <a href="https://doi.org/${esc(x[3])}" target="_blank" rel="noopener">DOI</a>` : ""}` +
       `${x[4] ? ` <a href="https://pubmed.ncbi.nlm.nih.gov/${esc(x[4])}/" target="_blank" rel="noopener">PubMed</a>` : ""}</span></li>`;
     box.innerHTML = `<p class="def">${esc(text)}</p>` +
-      (qs.length ? `<details><summary>Definition drawn from ${qs.length} sentence${qs.length > 1 ? "s" : ""} in the literature${status === "thin" ? " (few sources: fewer than 3 papers)" : ""}</summary><ol>${qs.map(q).join("")}</ol></details>` : "");
+      (qs.length ? `<details><summary>Definition drawn from ${qs.length} sentence${qs.length > 1 ? "s" : ""} in the literature${status === "thin" ? " (few sources: fewer than two papers define it)" : ""}</summary><ol>${qs.map(q).join("")}</ol></details>` : "");
     box.hidden = false;
   }
   function setTab(t) {
