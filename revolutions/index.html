@@ -1256,7 +1256,7 @@ var FLAT = (function () {
     if (v === "home" && wasHidden && POSTER.tmpl) paintPoster();
     if (v !== "term") document.title = "Cognitive Atlas: Revolutions";
   }
-  const MERGED = { "attentional-deficits": "inattention", "memory-consolidation": "consolidation", "explicit-memory": "declarative-memory", "social-stress": "psychosocial-stress" };
+  const MERGED = {"attentional-deficits": "inattention", "cross-hemisphere-information-integration": "interhemispheric-transfer", "deductive-inference": "deductive-reasoning", "emotional-bonding": "attachment", "executive-processes": "cognitive-control", "exogenous-attention": "involuntary-attention", "explicit-memory": "declarative-memory", "global-processing": "holistic-processing", "inhibition-of-prepotent-responses": "response-inhibition", "intentional-learning": "explicit-learning", "meaning": "coping", "memory-consolidation": "consolidation", "memory-retrieval": "retrieval", "mental-imagery": "imagery", "phonological-code": "phonological-representations", "sense-of-body-ownership": "sense-of-ownership", "social-stress": "psychosocial-stress", "sound-perception": "auditory-perception", "spatial-selective-attention": "spatial-attention", "subjective-pleasantness": "valence", "tracking-ability": "attentional-tracking"};
   function route() {
     const h = decodeURIComponent(location.hash.slice(1));
     document.querySelectorAll("[data-nav]").forEach((a) => { if (a.dataset.nav === h) a.setAttribute("aria-current", "page"); else a.removeAttribute("aria-current"); });
