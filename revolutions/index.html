@@ -256,6 +256,7 @@ blockquote footer { font-size: var(--t-sm); color: var(--muted); }
 /* the sentence behind each analysis's constructs: a chip per construct, opened to its quote */
 .evs { display: flex; flex-wrap: wrap; gap: 4px 6px; margin: 3px 0 2px; }
 .evc { font-size: 12px; }
+.via { font-size: 12px; color: var(--muted); margin: 0 0 2px; }
 .evc[open] { flex-basis: 100%; }
 .evc summary { display: inline-flex; gap: 6px; align-items: baseline; cursor: pointer; list-style: none; padding: 1px 8px; border-radius: 999px; border: 1px solid var(--line); color: var(--ink, inherit); }
 .evc summary::-webkit-details-marker { display: none; }
@@ -1100,7 +1101,14 @@ var FLAT = (function () {
   let SSHOWN = 100, ANALYSES = null;
   // the constructs an analysis was linked to, each a chip that opens to the sentence behind the link and says
   // whether it came from this paper or another one
-  function chipsHTML(idsOf, s) {
+  // the shortest chain of parents from construct `from` up to construct `to` (both included), or null
+  function chainUp(from, to) {
+    const prev = new Map([[from, null]]), q = [from];
+    while (q.length) { const x = q.shift(); if (x === to) { const out = []; for (let y = x; y; y = prev.get(y)) out.unshift(y); return out; }
+      const e = byId.get(x); ((e && e.item.parents) || []).forEach((p) => { if (!prev.has(p)) { prev.set(p, x); q.push(p); } }); }
+    return null;
+  }
+  function chipsHTML(idsOf, s, used) {
     const best = new Map();
     idsOf.forEach((i) => { const sh = AEVS[Math.floor(i / AEV)]; ((sh && sh.a[i]) || []).forEach((r) => { if (!best.has(r[0])) best.set(r[0], [r, sh]); }); });
     if (!best.size) return "";
@@ -1120,25 +1128,31 @@ var FLAT = (function () {
       return `<details class="${cls}"><summary>${esc(nameOf(cid))}<span class="src">${where}${sup === "unsupported" && q ? ", not supported" : ""}</span></summary>` +
         (q ? `<blockquote><p>“${esc(q[2])}”</p><footer>${foot} <a href="${hrefOf(cid)}">${esc(nameOf(cid))}</a></footer></blockquote>` : `<blockquote><footer>${foot}</footer></blockquote>`) + "</details>";
     };
-    return `<div class="evs" aria-label="Constructs linked to this analysis">${[...best.values()].map(chip).join("")}</div>`;
+    // a construct page counts its descendants' analyses: say through which label this one is counted here
+    let via = "";
+    if (used && CUR && CUR.e.kind === "construct" && !best.has(CUR.id)) {
+      const chains = [...best.keys()].map((c) => chainUp(c, CUR.id)).filter(Boolean).sort((a, b) => a.length - b.length);
+      if (chains.length) via = `<p class="via">Counted under ${esc(nameOf(CUR.id))} through ${chains[0].slice(0, -1).reverse().map(link).join(" › ")}.</p>`;
+    }
+    return `<div class="evs" aria-label="Constructs linked to this analysis">${[...best.values()].map(chip).join("")}</div>${via}`;
   }
   function analysesHTML(used, s) {   // the paper's analyses: those this meta-analysis used first, the rest greyed
     const set = new Set(used), rest = [];
     for (let i = s[7]; i < s[7] + s[8]; i++) if (!set.has(i)) rest.push(i);
     // each analysis as its normalized contrast (the paper's names in the tooltip); a contrast the paper reports several
     // times (per group, region or session) is one row with a count; an analysis the atlas has no contrast for keeps its name
-    const rowsOf = (ids) => {
+    const rowsOf = (ids, used) => {
       const groups = new Map();
       ids.forEach((i) => { const r = ANALYSES[i], c = r.length > 2 ? r[1] : "", nm = r.length > 2 ? r[2] : r[1];
         const k = c || "\u0000" + i; if (!groups.has(k)) groups.set(k, { c, names: [], ids: [] }); groups.get(k).names.push(nm || "unnamed"); groups.get(k).ids.push(i); });
       // the paper's own names under each contrast: the names Neurostore and Compose list, to match a map to its analysis
       const named = (n) => (n === "unnamed" ? "Unnamed analysis" : n);
       return [...groups.values()].map((g) => g.c
-        ? `<li><span class="cx" title="${esc(g.c)}">${esc(fmtCx(g.c))}</span>${g.names.length > 1 ? ` <span class="muted">× ${g.names.length}</span>` : ""}${chipsHTML(g.ids, s)}` +
+        ? `<li><span class="cx" title="${esc(g.c)}">${esc(fmtCx(g.c))}</span>${g.names.length > 1 ? ` <span class="muted">× ${g.names.length}</span>` : ""}${chipsHTML(g.ids, s, used)}` +
           `<ul class="anames" aria-label="As named in the paper">${g.names.map((n) => `<li>${esc(named(n))}</li>`).join("")}</ul></li>`
         : `<li><span>${esc(named(g.names[0]))}</span> <span class="sm muted">(no contrast identified)</span></li>`).join("");
     };
-    return `<div class="alist"><p class="ahead">${fmt(used.length)} of ${fmt(s[8])} analyses used <span class="sm muted">(normalized contrast; below it, the analysis as named in the paper and on <a href="${studyURL(s)}" target="_blank" rel="noopener">its Neurostore study</a>)</span></p><ol class="ause">${rowsOf(used)}</ol>` +
+    return `<div class="alist"><p class="ahead">${fmt(used.length)} of ${fmt(s[8])} analyses used <span class="sm muted">(normalized contrast; below it, the analysis as named in the paper and on <a href="${studyURL(s)}" target="_blank" rel="noopener">its Neurostore study</a>)</span></p><ol class="ause">${rowsOf(used, true)}</ol>` +
       (rest.length ? `<p class="ahead off">Not used (${fmt(rest.length)})</p><ol class="aoff">${rowsOf(rest)}</ol>` : "") + "</div>";
   }
   const SOPEN = new Set();          // papers whose analyses are shown
